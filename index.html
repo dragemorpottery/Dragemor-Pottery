@@ -7255,9 +7255,7 @@ function navigateShop(kind, value){
     <div id="voucherDiscountRow" class="cart-summary-row discount" style="display:none;"><span>Gutschein</span><span id="voucherDiscount">−0,00 €</span></div>
     <div id="cartAfterVoucherRow" class="cart-summary-row final" style="display:none;"><span>Warenwert nach Gutschein</span><span id="cartAfterVoucher">0,00 €</span></div>
     <p class="cart-note" style="margin:10px 0 13px;">Versand: 6,99 € pro Bestellung innerhalb Deutschlands (DHL Paket, versichert). Vorrätige Keramik wird in der Regel innerhalb von 1–2 Werktagen nach Bestelleingang verschickt; die DHL-Laufzeit kommt hinzu. Der Gesamtbetrag wird im Checkout vor der Zahlung angezeigt.</p>
-    <button id="cartCheckout" class="cart-checkout" type="button" onclick="startStripeCheckout()" disabled>Zur Kasse</button>
-    <button id="cancelStripeCheckout" class="voucher-remove" type="button" onclick="cancelPreparedStripeCheckout()" hidden>Bezahlvorgang abbrechen</button>
-    <p id="checkoutStatus" class="cart-note" role="status">Sichere Bezahlung.</p>
+    <p class="cart-note" style="margin:0 0 8px;">Bestellen ohne Kundenkonto.</p>
     <div id="paypalCheckout" hidden style="margin:12px 0;">
       <button id="paypalChoose" type="button" class="cart-checkout" style="background:#ffc439;color:#172c4b;" disabled>Mit PayPal bezahlen</button>
       <div id="paypalButtons"></div>
@@ -7265,8 +7263,11 @@ function navigateShop(kind, value){
       <button id="paypalRetry" type="button" class="voucher-apply" hidden>Zahlung fortsetzen / Status prüfen</button>
       <button id="paypalCancel" type="button" class="voucher-remove" hidden>Offenen PayPal-Vorgang schließen</button>
     </div>
+    <button id="cartCheckout" class="cart-checkout" type="button" onclick="startStripeCheckout()" disabled>Zur Kasse – Karte &amp; weitere Zahlarten</button>
+    <button id="cancelStripeCheckout" class="voucher-remove" type="button" onclick="cancelPreparedStripeCheckout()" hidden>Bezahlvorgang abbrechen</button>
+    <p id="checkoutStatus" class="cart-note" role="status">Sichere Bezahlung.</p>
     <div class="dp-cart-assurance">
-      <p>Welche sicheren Zahlungsarten für dich verfügbar sind, siehst du im Warenkorb und an der Kasse.</p>
+      <p>An der sicheren Kasse werden die für dein Gerät und deine Bestellung verfügbaren Zahlungsarten angezeigt.</p>
       <p><a href="#widerruf" onclick="return dragemorOpenInfoSection(event,'widerruf')">Informationen zum Widerrufsrecht</a> · <a href="#kontakt" onclick="return dragemorOpenInfoSection(event,'kontakt')">Fragen zur Bestellung?</a></p>
     </div>
 
@@ -7331,7 +7332,7 @@ function currentPreparedStripeCheckout(matchCart=true){
 
 function clearPreparedStripeCheckout(){
   const checkout=document.getElementById('cartCheckout');
-  if(checkout && !checkout.disabled) checkout.textContent='Zur Kasse';
+  if(checkout && !checkout.disabled) checkout.textContent='Zur Kasse – Karte & weitere Zahlarten';
 }
 
 function forgetPreparedStripeCheckout(){
@@ -7573,7 +7574,7 @@ function renderCart(){
   cancelButton.disabled=stripeCheckoutStarting;
   checkout.disabled=stripeCheckoutStarting || !catalogSyncSucceeded || !dragemorCart.length ||
       hasMissing || hasComingSoon || cartHasPendingAvailability() || (hasReservation && !prepared);
-  if(!stripeCheckoutStarting) checkout.textContent=prepared ? 'Zahlung fortsetzen' : 'Zur Kasse';
+  if(!stripeCheckoutStarting) checkout.textContent=prepared ? 'Zahlung fortsetzen' : 'Zur Kasse – Karte & weitere Zahlarten';
   const status=document.getElementById("checkoutStatus");
   if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>♡ Kommt bald wieder</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
   if(window.refreshPayPalCheckout) window.refreshPayPalCheckout(checkout.disabled || hasReservation || !!prepared);
@@ -7640,7 +7641,7 @@ async function startStripeCheckout(){
   }catch(error){
     console.error('Stripe Checkout Fehler:',error);
     if(status) status.textContent=error.message || 'Checkout konnte nicht gestartet werden.';
-    checkout.textContent='Zur Kasse';
+    checkout.textContent='Zur Kasse – Karte & weitere Zahlarten';
   }finally{
     stripeCheckoutStarting=false;
     const prepared=currentPreparedStripeCheckout();
