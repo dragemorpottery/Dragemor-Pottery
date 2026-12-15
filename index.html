@@ -4518,6 +4518,19 @@ section,
 </style> 
 
 
+<style id="dragemor-home-live-catalog">
+.home-featured-intro { margin: 0 0 14px; color: #495540; }
+.home-catalog-status { grid-column: 1 / -1; margin: 12px 0; color: #495540; }
+.home-catalog-all { margin: 16px 0 0; text-align: center; }
+.dragemor-home-hero .home-product-copy .home-live-price { color: #354333; font-weight: 700; }
+.dragemor-home-hero .home-product-copy .home-live-label { font-size: .82rem; }
+@media (min-width: 701px) {
+  .dragemor-home-hero .home-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (min-width: 1050px) {
+  .dragemor-home-hero .home-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+</style>
 <style id="dragemor-mobile-startkarten-fix">
 /* Mobile Startseite: Keramikbilder größer und vollständig sichtbar */
 @media (max-width: 700px) {
@@ -4949,7 +4962,7 @@ section,
             <div class="home-featured-head">
                 <div>
                     <span class="home-featured-kicker">Handgemachte Einzelstücke</span>
-                    <h3>Keramik entdecken</h3>
+                    <h3>Frisch aus meinem Atelier</h3>
                 </div>
 
                 <a href="#keramik"
@@ -4959,50 +4972,12 @@ section,
                 </a>
             </div>
 
-            <p><a href="/produkte" class="home-featured-link">Alle verfügbaren Stücke mit Bild und Preis</a></p>
+            <p class="home-featured-intro">Besondere Stücke, die auf ihr neues Zuhause warten.</p>
 
-            <div class="home-product-grid">
-
-    <a href="#keramik"
-       class="home-product-card"
-       onclick="openProductById('produkt-1790676275018'); return false;">
-        <div class="home-product-image">
-            <img src="bilder/tasse-klangschale.jpg"
-                 alt="Handgemachte Keramik von Dragemor Pottery">
-        </div>
-        <div class="home-product-copy">
-            <strong>Einzelstücke</strong>
-            <span>Von Hand geformt</span>
-        </div>
-    </a>
-
-    <a href="#keramik"
-       class="home-product-card"
-       onclick="openProductById('produkt-1790708577634'); return false;">
-        <div class="home-product-image">
-            <img src="bilder/schale-oben.jpg"
-                 alt="Keramik-Unikat von Dragemor Pottery">
-        </div>
-        <div class="home-product-copy">
-            <strong>Mit Charakter</strong>
-            <span>Jedes Stück einzigartig</span>
-        </div>
-    </a>
-
-    <a href="#keramik"
-       class="home-product-card"
-       onclick="openProductById('produkt-1790707930872'); return false;">
-        <div class="home-product-image">
-            <img src="bilder/gefaesse-stapel.png"
-                 alt="Handgefertigte Keramik von Dragemor Pottery">
-        </div>
-        <div class="home-product-copy">
-            <strong>Für deinen Alltag</strong>
-            <span>Keramik mit Seele</span>
-        </div>
-    </a>
-
-</div> 
+            <div class="home-product-grid" id="home-available-products" aria-busy="true">
+                <p class="home-catalog-status" role="status">Die verfügbaren Unikate werden geladen …</p>
+            </div>
+            <p class="home-catalog-all"><a href="/produkte" class="home-featured-link">Alle verfügbaren Stücke entdecken →</a></p>
 
             <div class="home-secondary-links">
                 <a href="#leder" class="home-secondary-link" onclick="openCollection('leder'); return false;">
@@ -5961,6 +5936,63 @@ section,
     let deletedProductIds = new Set(retiredLegacyIds);
     let catalogSyncSucceeded = false;
 
+function renderHomeAvailableProducts(records) {
+    const grid = document.getElementById("home-available-products");
+    if (!grid) return;
+    const availableById = new Map((shopProducts.keramik || [])
+        .filter(p => p.available === true && !p.reserved && p.images?.length)
+        .map(p => [p.id, p]));
+    const products = records
+        .filter(record => record.status === "available" && record.reserved !== true)
+        .map(record => availableById.get(String(record.product_id)))
+        .filter(Boolean).slice(0, 4);
+    grid.replaceChildren();
+    grid.setAttribute("aria-busy", "false");
+    if (!products.length) {
+        const status = document.createElement("p");
+        status.className = "home-catalog-status";
+        status.textContent = "Neue Keramikstücke findest du bald wieder hier.";
+        grid.append(status);
+        return;
+    }
+    for (const product of products) {
+        const card = document.createElement("a");
+        card.className = "home-product-card";
+        card.href = "/produkt/" + encodeURIComponent(product.id);
+        const imageBox = document.createElement("div");
+        imageBox.className = "home-product-image";
+        const photo = document.createElement("img");
+        photo.src = product.images[0];
+        photo.alt = dragemorDisplayName(product);
+        photo.loading = "lazy";
+        photo.decoding = "async";
+        imageBox.append(photo);
+        const copy = document.createElement("div");
+        copy.className = "home-product-copy";
+        const name = document.createElement("strong");
+        name.textContent = dragemorDisplayName(product);
+        const price = document.createElement("span");
+        price.className = "home-live-price";
+        price.textContent = product.price;
+        const label = document.createElement("span");
+        label.className = "home-live-label";
+        label.textContent = "Verfügbar · Stück entdecken";
+        copy.append(name, price, label);
+        card.append(imageBox, copy);
+        grid.append(card);
+    }
+}
+function showHomeCatalogUnavailable() {
+    const grid = document.getElementById("home-available-products");
+    if (!grid) return;
+    grid.setAttribute("aria-busy", "false");
+    const status = document.createElement("p");
+    status.className = "home-catalog-status";
+    status.setAttribute("role", "status");
+    status.textContent = "Die aktuelle Auswahl konnte gerade nicht geladen werden. Entdecke die Stücke im Shop.";
+    grid.replaceChildren(status);
+}
+
 async function loadDatabaseProducts() {
     try {
         // Consume the early request once; later refreshes always check the server.
@@ -6043,10 +6075,12 @@ async function loadDatabaseProducts() {
         }
         deletedProductIds = nextDeletedIds;
         catalogSyncSucceeded = true;
+        renderHomeAvailableProducts(databaseProducts);
         return true;
     } catch (error) {
         // Never replace an already validated catalog with stale fallback data.
         console.error("Fehler beim Laden der Datenbank-Produkte:", error);
+        showHomeCatalogUnavailable();
         return false;
     }
 }
@@ -6150,7 +6184,8 @@ async function loadDatabaseProducts() {
     // Wenn in einem zweiten Tab etwas bearbeitet wurde: beim Zurueckkehren
     // in den Shop die aktuellen Verwaltungsdaten neu abrufen.
     window.addEventListener("focus", () => {
-        if (document.getElementById("collection-modal")?.classList.contains("active") ||
+        if (document.getElementById("home-available-products") ||
+            document.getElementById("collection-modal")?.classList.contains("active") ||
             document.getElementById("cartDrawer")?.classList.contains("open")) {
             void refreshShopProductData(true);
         }
