@@ -4730,6 +4730,9 @@ section,
 #product-detail .dp-product-price{font-size:clamp(1.7rem,3vw,2.1rem);font-weight:600;line-height:1.2;color:#354333;margin:4px 0 12px}
 #product-detail .dp-product-purchase .shop-shipping-info{font-size:.85rem;line-height:1.55;color:#52604f;margin:6px 0}
 #product-detail #product-purchase-action .add-to-cart{margin-top:14px}
+#product-detail #product-purchase-action #expressBuyButton{background:#354333;color:#f4ead8;border-color:#354333}
+#product-detail #product-purchase-action #expressBuyButton[hidden]{display:none}
+#product-detail #product-purchase-action #expressBuyButton:not([hidden]) + #addToCartButton{background:transparent;color:#354333;border-color:#8c9a85;margin-top:8px}
 #product-detail .dp-product-facts h4{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.3rem;color:#354333;margin:17px 0 8px}
 #product-detail .dp-product-facts dl{margin:0 0 22px}
 #product-detail .dp-product-facts dl>div{display:grid;grid-template-columns:minmax(95px,.75fr) minmax(0,1.25fr);gap:10px;padding:10px 0;border-bottom:1px solid #dcded4}
@@ -7455,6 +7458,34 @@ function openCart(){
   void refreshShopProductData();
 }
 function closeCart(){ document.getElementById('cartDrawer').classList.remove('open'); document.getElementById('cartBackdrop').classList.remove('open'); }
+function hasPendingPayPalExpress(){
+  try { return Boolean(JSON.parse(sessionStorage.getItem('dragemorPayPalPending') || 'null')); } catch(e) { return true; }
+}
+function updateExpressBuyButton(){
+  const button=document.getElementById('expressBuyButton');
+  if(!button) return;
+  const id=document.getElementById('product-detail')?.dataset.productId;
+  const product=(shopProducts[currentCollection] || []).find(p=>p.id===id);
+  const available=!!(catalogSyncSucceeded && product && product.available===true && !product.reserved && !deletedProductIds.has(id) && numericEuroPrice(product.price)!==null);
+  const hasOtherItems=dragemorCart.some(item=>item.id!==id);
+  const pending=!!currentPreparedStripeCheckout(false) || hasPendingPayPalExpress();
+  button.hidden=!available || (hasOtherItems && !pending);
+  button.disabled=!available || stripeCheckoutStarting;
+  button.textContent=pending ? 'Offenen Kauf prüfen' : 'Jetzt kaufen';
+}
+async function buyCurrentProductNow(){
+  if(stripeCheckoutStarting) return;
+  const id=document.getElementById('product-detail')?.dataset.productId;
+  if(currentPreparedStripeCheckout(false) || hasPendingPayPalExpress()) { openCart(); return; }
+  // Never send a larger existing cart to checkout from a single-product button.
+  if(dragemorCart.some(item=>item.id!==id)) { openCart(); return; }
+  const product=(shopProducts[currentCollection] || []).find(p=>p.id===id);
+  if(!catalogSyncSucceeded || !product || product.available!==true || product.reserved || deletedProductIds.has(id) || numericEuroPrice(product.price)===null) return;
+  if(!addCurrentProductToCart()) return;
+  // The original checkout performs server-side stock, price and voucher validation.
+  if(dragemorCart.length!==1 || dragemorCart[0].id!==id || hasPendingPayPalExpress() || currentPreparedStripeCheckout(false)) return;
+  await startStripeCheckout();
+}
 function addCurrentProductToCart(){
   const type = currentCollection;
   const id = document.getElementById('product-detail')?.dataset.productId;
@@ -7468,6 +7499,7 @@ function addCurrentProductToCart(){
     saveCart();
   }
   openCart();
+  return true;
 }
 function removeCartItem(id){ dragemorCart = dragemorCart.filter(x => x.id !== id); saveCart(); }
 function getLiveProduct(item){ return (shopProducts[item.type] || []).find(p => p.id === item.id); }
@@ -7578,6 +7610,7 @@ function renderCart(){
   const status=document.getElementById("checkoutStatus");
   if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>♡ Kommt bald wieder</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
   if(window.refreshPayPalCheckout) window.refreshPayPalCheckout(checkout.disabled || hasReservation || !!prepared);
+  updateExpressBuyButton();
 }
 async function startStripeCheckout(){
   const checkout=document.getElementById('cartCheckout');
@@ -7694,6 +7727,11 @@ function prepareCartButton(product){
     note=document.createElement('p'); note.id='addToCartNote'; note.className='cart-note';
     const info=detail.querySelector('#product-purchase-action') || detail.querySelector('.product-info'); info.append(btn,note);
   }
+  let express=detail.querySelector('#expressBuyButton');
+  if(!express){
+    express=document.createElement('button'); express.id='expressBuyButton'; express.className='add-to-cart'; express.type='button'; express.hidden=true; express.onclick=buyCurrentProductNow;
+    btn.before(express);
+  }
   // Den neuen Produktlink direkt aus der Shop-Produktansicht kopieren.
   const info=detail.querySelector('.product-info');
   if(info && /^[A-Za-z0-9_-]{1,100}$/.test(String(product.id || ''))){
@@ -7734,6 +7772,8 @@ function prepareCartButton(product){
   else if(price===null){ btn.disabled=true; btn.textContent='Variante / Preis noch auswählen'; note.textContent='Dieses Produkt hat noch keinen eindeutigen Einzelpreis und kann deshalb noch nicht in den Warenkorb gelegt werden.'; }
   else if(already){ btn.disabled=true; btn.textContent='Bereits im Warenkorb'; note.textContent='Dieses handgefertigte Einzelstück ist bereits für deinen Warenkorb vorgemerkt.'; }
   else { btn.disabled=false; btn.textContent='In den Warenkorb'; note.textContent='Einzelstück – daher maximal 1 Stück verfügbar.'; }
+  updateExpressBuyButton();
+  if(!express.hidden && express.textContent==='Jetzt kaufen') note.textContent+=' Direkt zur sicheren Kasse, ohne Kundenkonto.';
 }
 
 /* openProduct ergänzen, ohne die bestehende Navigation zu verändern */
