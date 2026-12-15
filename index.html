@@ -4842,6 +4842,29 @@ section,
   #collection-modal #collection-grid .product-card-info .shop-card-price {font-size:1.12rem !important}
 }
 </style>
+<style id="dragemor-schatzwelten-style">
+#schatzwelten{position:relative;isolation:isolate;overflow:hidden;padding:clamp(38px,6vw,78px) 20px;background:#f3f0e7;color:#354333}
+#schatzwelten::before{content:"";position:absolute;inset:0;z-index:-1;background:url('/bilder/logo.png') center 38px/ min(76vw,480px) auto no-repeat;opacity:.07;pointer-events:none}
+#schatzwelten .dp-world-inner{max-width:1100px;margin:auto}
+#schatzwelten .dp-world-head{text-align:center;max-width:660px;margin:0 auto 30px}
+#schatzwelten .dp-world-kicker{display:block;font:500 .72rem/1.5 "Lora",Georgia,serif;letter-spacing:.18em;text-transform:uppercase;color:#62735c}
+#schatzwelten h2{font:500 clamp(2.1rem,5vw,3.2rem)/1.15 "Cormorant Garamond",Georgia,serif;margin:12px 0;color:#354333}
+#schatzwelten .dp-world-head p{font-size:.96rem;line-height:1.75;color:#52604f;margin:10px auto}
+#schatzwelten .dp-world-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+#schatzwelten .dp-world-card{display:flex;flex-direction:column;min-width:0;background:#faf8f2;border:1px solid #d6dacd;border-radius:14px;overflow:hidden;color:#354333;text-decoration:none;text-align:left;transition:box-shadow .2s,transform .2s}
+#schatzwelten .dp-world-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px #35433318}
+#schatzwelten .dp-world-card:focus-visible{outline:2px solid #354333;outline-offset:3px}
+#schatzwelten .dp-world-photo{aspect-ratio:4/3;background:#e6e9df url('/bilder/logo.png') center/35% auto no-repeat;overflow:hidden}
+#schatzwelten .dp-world-photo img{width:100%;height:100%;object-fit:cover;display:block}
+#schatzwelten .dp-world-photo img[hidden]{display:none}
+#schatzwelten .dp-world-copy{padding:15px 16px 18px;flex:1}
+#schatzwelten .dp-world-copy h3{font:600 clamp(1.2rem,2.4vw,1.55rem)/1.15 "Cormorant Garamond",Georgia,serif;margin:0 0 7px;color:#354333}
+#schatzwelten .dp-world-copy p{font-size:.84rem;line-height:1.55;color:#586451;margin:0}
+#schatzwelten .dp-world-more{display:block;font-size:.78rem;margin-top:12px;color:#425c45;text-decoration:underline;text-underline-offset:3px}
+#schatzwelten .dp-world-all{text-align:center;margin:24px 0 0}
+#schatzwelten .dp-world-all a{color:#354333;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:720px){#schatzwelten .dp-world-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#schatzwelten{padding:36px 12px}#schatzwelten .dp-world-copy{padding:12px 10px 14px}#schatzwelten .dp-world-copy h3{font-size:1.22rem}#schatzwelten .dp-world-copy p{font-size:.79rem}}
+</style>
 </head>
 
 
@@ -4892,7 +4915,7 @@ section,
       <a href="#start">Startseite</a>
 
       <div class="dp-nav-dropdown">
-        <button type="button" class="dp-nav-trigger">Produkte <span>⌄</span></button>
+        <button type="button" class="dp-nav-trigger">Shop <span>⌄</span></button>
         <div class="dp-dropdown">
           <a href="javascript:void(0)" onclick="openCollection('keramik'); return false;">Keramik</a>
           <a href="javascript:void(0)" onclick="openCollection('leder'); return false;">Leder</a>
@@ -4957,7 +4980,7 @@ section,
 
   <nav class="dp-mobile-nav" aria-label="Mobile Navigation">
     <a href="#start" onclick="document.body.classList.remove('dp-menu-open')">Startseite</a>
-    <a href="javascript:void(0)" onclick="document.body.classList.remove('dp-menu-open'); openCollection('keramik'); return false;">Keramik</a>
+    <a href="#schatzwelten" onclick="document.body.classList.remove('dp-menu-open')">Shop · Keramik</a>
     <a href="javascript:void(0)" onclick="document.body.classList.remove('dp-menu-open'); openCollection('leder'); return false;">Leder</a>
     <a href="#maerkte" onclick="document.body.classList.remove('dp-menu-open')">Märkte</a>
     <a href="#ueber-mich" onclick="document.body.classList.remove('dp-menu-open')">Über mich</a>
@@ -5025,6 +5048,22 @@ section,
     </div>
 </section>
 
+<section id="schatzwelten" aria-labelledby="schatzwelten-title">
+<div class="dp-world-inner">
+<div class="dp-world-head">
+<span class="dp-world-kicker">Die Schatzwelten von Dragemor</span>
+<h2 id="schatzwelten-title">Im Reich des Drachen</h2>
+<p>Aus Erde geboren, vom Feuer verwandelt und von Intuition geleitet. Entdecke die Schätze, die ihren Weg zu dir finden möchten.</p>
+</div>
+<div class="dp-world-grid"><a class="dp-world-card" data-world="Momente des Innehaltens" data-preferred="produkt-1797089842797" href="#shop-Momente%20des%20Innehaltens" onclick="openShopCategory('Momente des Innehaltens'); return false;"><div class="dp-world-photo"><img hidden alt="" loading="lazy" decoding="async"></div><div class="dp-world-copy"><h3>Tassen &amp; Becher</h3><p>Für deinen Tee, Kaffee und kleine Auszeiten.</p><span class="dp-world-more">Entdecken →</span></div></a>
+<a class="dp-world-card" data-world="Gemeinsame Zeit" data-preferred="produkt-1790709581526" href="#shop-Gemeinsame%20Zeit" onclick="openShopCategory('Gemeinsame Zeit'); return false;"><div class="dp-world-photo"><img hidden alt="" loading="lazy" decoding="async"></div><div class="dp-world-copy"><h3>Teller, Schalen &amp; Löffel</h3><p>Handgemachte Stücke für deinen Tisch.</p><span class="dp-world-more">Entdecken →</span></div></a>
+<a class="dp-world-card" data-world="Kleine Schätze" data-preferred="produkt-1794404787810" href="#shop-Kleine%20Sch%C3%A4tze" onclick="openShopCategory('Kleine Schätze'); return false;"><div class="dp-world-photo"><img hidden alt="" loading="lazy" decoding="async"></div><div class="dp-world-copy"><h3>Kerzenhalter &amp; Dekoration</h3><p>Besondere Akzente und kleine Rituale.</p><span class="dp-world-more">Entdecken →</span></div></a>
+<a class="dp-world-card" data-world="Raum für Natur" data-preferred="keramik-4" href="#shop-Raum%20f%C3%BCr%20Natur" onclick="openShopCategory('Raum für Natur'); return false;"><div class="dp-world-photo"><img hidden alt="" loading="lazy" decoding="async"></div><div class="dp-world-copy"><h3>Vasen &amp; Blumentöpfe</h3><p>Ein Stück Natur für dein Zuhause.</p><span class="dp-world-more">Entdecken →</span></div></a>
+<a class="dp-world-card" data-world="Geschenksets" data-preferred="produkt-1797000322624" href="#shop-Geschenksets" onclick="openShopCategory('Geschenksets'); return false;"><div class="dp-world-photo"><img hidden alt="" loading="lazy" decoding="async"></div><div class="dp-world-copy"><h3>Geschenksets</h3><p>Besondere Stücke zum Verschenken.</p><span class="dp-world-more">Entdecken →</span></div></a>
+<a class="dp-world-card" data-world="Weihnachtswerkstatt" data-preferred="produkt-1794739406524" href="#shop-weihnachten" onclick="openCollection('weihnachten'); return false;"><div class="dp-world-photo"><img hidden alt="" loading="lazy" decoding="async"></div><div class="dp-world-copy"><h3>Weihnachtskeramik</h3><p>Adventsleuchter und festliche Unikate.</p><span class="dp-world-more">Entdecken →</span></div></a></div>
+<p class="dp-world-all"><a href="/produkte">Alle verfügbaren Stücke ansehen →</a></p>
+</div>
+</section>
 <div class="dp-trust-strip" aria-label="Gut zu wissen beim Einkauf">
   <div class="dp-trust-grid">
     <div class="dp-trust-item">
@@ -5958,6 +5997,23 @@ section,
     let deletedProductIds = new Set(retiredLegacyIds);
     let catalogSyncSucceeded = false;
 
+function isDragemorGiftSet(product) {
+    return /geschenk\s*set|(?:^|[\s–-])set(?:[\s–-]|$)|keramikset|tassenset/i.test(String(product?.name || ""));
+}
+function renderDragemorWorldPhotos() {
+    document.querySelectorAll("#schatzwelten .dp-world-card").forEach(card => {
+        const key = card.dataset.world;
+        const source = key === "Weihnachtswerkstatt" ? shopProducts.weihnachten : shopProducts.keramik;
+        const eligible = (source || []).filter(p => p.available === true && !p.reserved && p.images?.length &&
+            (key === "Weihnachtswerkstatt" || (key === "Geschenksets" ? isDragemorGiftSet(p) :
+                p.category ? p.category === key : getCeramicCategories(p).includes(key))));
+        const chosen = eligible.find(p => p.id === card.dataset.preferred) || eligible[0];
+        const img = card.querySelector("img");
+        img.hidden = !chosen;
+        if (chosen) { img.src = chosen.images[0]; img.alt = dragemorDisplayName(chosen); }
+        else img.removeAttribute("src");
+    });
+}
 function renderHomeAvailableProducts(records) {
     const grid = document.getElementById("home-available-products");
     if (!grid) return;
@@ -6107,6 +6163,7 @@ async function loadDatabaseProducts() {
         deletedProductIds = nextDeletedIds;
         catalogSyncSucceeded = true;
         renderHomeAvailableProducts(databaseProducts);
+        renderDragemorWorldPhotos();
         return true;
     } catch (error) {
         // Never replace an already validated catalog with stale fallback data.
@@ -6319,7 +6376,8 @@ function dragemorDisplayName(product) {
         return {
             "Momente des Innehaltens": "Tassen & Becher",
             "Gemeinsame Zeit": "Teller, Schalen & Löffel",
-            "Raum für Natur": "Vasen & Blumentöpfe"
+            "Raum für Natur": "Vasen & Blumentöpfe",
+            "Kleine Schätze": "Kerzenhalter & Dekoration"
         }[category] || category;
     }
 
@@ -6385,7 +6443,8 @@ function dragemorDisplayName(product) {
                 ["Momente des Innehaltens", "Für Kaffee und Tee – auch Krüge und Kännchen."],
                 ["Gemeinsame Zeit", "Geschirr und Löffel zum Essen und Servieren."],
                 ["Raum für Natur", "Vasen, Blumentöpfe und Steckvasen."],
-                ["Kleine Schätze", "Dekoration für Haus und Garten – Kerzenhalter, Seifenschalen und besondere Einzelstücke."]
+                ["Kleine Schätze", "Dekoration für Haus und Garten – Kerzenhalter, Seifenschalen und besondere Einzelstücke."],
+                ["Geschenksets", "Besondere Keramiksets zum Verschenken."]
             ];
             const choices = document.createElement("div");
             choices.className = "shop-category-choice-grid";
@@ -6784,7 +6843,7 @@ if (initialHash.startsWith("#shop-")) document.getElementById("shop-category-hom
 
   const kategorie = hash.replace("#shop-", "");
 
-  if (keramikKategorien.includes(kategorie)) {
+  if (keramikKategorien.includes(kategorie) || kategorie === "Geschenksets") {
     document.getElementById("shop-category-home")?.classList.remove("active"); 
     openCollection("keramik", false);
     currentShopCategory = kategorie;
@@ -7082,7 +7141,7 @@ function renderCeramicCategory(category){
         ? [product.category]
         : getCeramicCategories(product)
 })) 
-        .filter(x => x.categories.includes(category));
+        .filter(x => category === "Geschenksets" ? isDragemorGiftSet(x.product) : x.categories.includes(category));
 
     entries.forEach(({product,index}, position)=>{
         if (deletedProductIds.has(product.id)) return;
