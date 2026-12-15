@@ -4724,6 +4724,21 @@ section,
 }
 </style>
 
+<style id="dragemor-product-purchase-first">
+#product-detail .dp-product-purchase{margin:12px 0 24px;padding:18px;border:1px solid #d5dacb;background:#f4f5ef;border-radius:14px}
+#product-detail .dp-product-availability{font-size:.88rem;color:#45604b;font-weight:600;margin:0 0 6px}
+#product-detail .dp-product-price{font-size:clamp(1.7rem,3vw,2.1rem);font-weight:600;line-height:1.2;color:#354333;margin:4px 0 12px}
+#product-detail .dp-product-purchase .shop-shipping-info{font-size:.85rem;line-height:1.55;color:#52604f;margin:6px 0}
+#product-detail #product-purchase-action .add-to-cart{margin-top:14px}
+#product-detail .dp-product-facts h4{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.3rem;color:#354333;margin:17px 0 8px}
+#product-detail .dp-product-facts dl{margin:0 0 22px}
+#product-detail .dp-product-facts dl>div{display:grid;grid-template-columns:minmax(95px,.75fr) minmax(0,1.25fr);gap:10px;padding:10px 0;border-bottom:1px solid #dcded4}
+#product-detail .dp-product-facts dl>div[hidden]{display:none}
+#product-detail .dp-product-facts dt{font-weight:600;color:#354333;font-size:.88rem}
+#product-detail .dp-product-facts dd{margin:0;white-space:pre-line;font-size:.9rem;overflow-wrap:anywhere}
+#product-detail #product-description{white-space:pre-line;line-height:1.7;overflow-wrap:anywhere}
+@media(max-width:700px){#product-detail .dp-product-purchase{padding:14px}#product-detail .dp-product-facts dl>div{grid-template-columns:minmax(92px,.85fr) minmax(0,1.15fr)}}
+</style>
 <style id="dragemor-mobile-shop-cards-2026">
 /* Produktübersicht am Handy: Unikate vollständig zeigen, Preise klar hervorheben. */
 @media (max-width:700px) {
@@ -5796,16 +5811,24 @@ section,
             <div class="product-info">
                 <button class="product-back" type="button" onclick="backToCollection()">← Zurück zur Übersicht</button>
                 <h3 id="product-name"></h3>
-                <div class="product-detail-facts">
-                    <p><strong>Material:</strong> <span id="product-material">Steinzeugkeramik</span></p>
-                    <p><strong>Details / Farbe & Glasur:</strong></p>
-                    <p id="product-description" class="placeholder">Beschreibung folgt.</p>
+                <div class="dp-product-purchase">
+                    <p id="product-availability" class="dp-product-availability" aria-live="polite"></p>
+                    <p class="dp-product-price"><span id="product-price"></span></p>
+                    <p class="shop-shipping-info">zzgl. 6,99 € Versand pro Bestellung innerhalb Deutschlands (DHL Paket, versichert).</p>
+                    <p id="product-dispatch-note" class="shop-shipping-info">Vorrätige Keramik: Versand in der Regel innerhalb von 1–2 Werktagen nach Bestelleingang, zuzüglich DHL-Laufzeit.</p>
+                    <div id="product-purchase-action"></div>
+                </div>
+                <div class="product-detail-facts dp-product-facts">
+                    <h4>Dein Unikat auf einen Blick</h4>
+                    <dl>
+                        <div><dt>Material</dt><dd id="product-material">Steinzeugkeramik</dd></div>
+                        <div id="product-measure-row"><dt>Maße / Volumen</dt><dd id="product-measure"></dd></div>
+                        <div><dt>Herstellung</dt><dd>Handgefertigtes Einzelstück</dd></div>
+                        <div id="product-care-row" hidden><dt>Pflege &amp; Verwendung</dt><dd id="product-care"></dd></div>
+                    </dl>
+                    <h4>Was dieses Stück besonders macht</h4>
+                    <p id="product-description" class="placeholder"></p>
                     <p id="product-bracelet-credit" hidden>createt by Andre</p>
-                    <p><strong>Maße / Volumen:</strong> <span id="product-measure"></span></p>
-                    <p><strong>Preis:</strong> <span id="product-price"></span></p>
-                    <p class="shop-shipping-info" style="font-size:.9rem;line-height:1.55;color:#52604f;margin:6px 0 12px;">zzgl. 6,99 € Versand pro Bestellung innerhalb Deutschlands (DHL Paket, versichert).</p>
-                    <p id="product-dispatch-note" class="shop-shipping-info" style="font-size:.9rem;line-height:1.55;color:#52604f;margin:6px 0 12px;">Vorrätige Keramik wird in der Regel innerhalb von 1–2 Werktagen nach Bestelleingang versendet. Die DHL-Laufzeit kommt hinzu.</p>
-                    <p><strong>Herstellung:</strong> handgefertigtes Einzelstück</p>
                 </div>
                 <div class="dp-shop-assurance">
                     <h4>Gut zu wissen</h4>
@@ -6260,7 +6283,20 @@ function dragemorDisplayName(product) {
 }
 
     function renderProductDescription(product) {
-        document.getElementById("product-description").textContent = product.description;
+        const description = String(product.description || "");
+        const careLines = [], otherLines = [];
+        for (const line of description.split(/\r?\n/)) {
+            if (/^\s*(?:Pflege\s*:|(?:Nur\s+)?Handwäsche(?:[\s;.,!]|$)|(?:Nicht\s+)?(?:Geschirrspüler|Spülmaschine[n]?|Mikrowelle[n]?)(?:[\s-]*(?:geeignet|fest|sicher)|\s*[:;.,!]|$))/i.test(line)) {
+                careLines.push(line.trim().replace(/^Pflege\s*:\s*/i, ""));
+            } else otherLines.push(line);
+        }
+        document.getElementById("product-description").textContent = otherLines.join("\n").trim() || (description.trim() ? "Handgefertigtes Einzelstück." : "Weitere Details erfährst du auf persönliche Anfrage.");
+        const care = document.getElementById("product-care");
+        care.textContent = careLines.join("\n");
+        document.getElementById("product-care-row").hidden = !careLines.length;
+        document.getElementById("product-measure-row").hidden = !String(product.measure || "").trim();
+        const availability = document.getElementById("product-availability");
+        availability.textContent = product.reserved ? "Kurzzeitig reserviert" : product.available === true ? "Verfügbar" : product.available === false ? "Derzeit nicht verfügbar" : "Verfügbarkeit wird geprüft …";
         const isBracelet = currentCollection === "leder" &&
             /armband|armbänder/i.test([product.name, product.description].join(" "));
         document.getElementById("product-bracelet-credit").hidden = !isBracelet;
@@ -7607,7 +7643,7 @@ function prepareCartButton(product){
   if(!btn){
     btn=document.createElement('button'); btn.id='addToCartButton'; btn.className='add-to-cart'; btn.type='button'; btn.onclick=addCurrentProductToCart;
     note=document.createElement('p'); note.id='addToCartNote'; note.className='cart-note';
-    const info=detail.querySelector('.product-info'); info.append(btn,note);
+    const info=detail.querySelector('#product-purchase-action') || detail.querySelector('.product-info'); info.append(btn,note);
   }
   // Den neuen Produktlink direkt aus der Shop-Produktansicht kopieren.
   const info=detail.querySelector('.product-info');
