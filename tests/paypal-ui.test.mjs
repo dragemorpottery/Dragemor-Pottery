@@ -93,10 +93,20 @@ test('new PayPal tab keeps original shop active and permits explicit cancellatio
   await h.node('paypalCancel').click();assert.equal(h.requests.at(-1).action,'cancel');
   assert.equal(h.context.dragemorCart.length,2);assert.equal(h.saved.has('dragemorPayPalPending'),false);
 });
-test('blocked new tab never navigates the original shop away',async()=>{
+test('blocked new tab offers direct continuation of the existing order without popup permission',async()=>{
   const h=harness({newTab:true,blocked:true});await h.open();await h.context.beginPayPalCheckout();
   assert.equal(h.redirect,undefined);assert.equal(h.node('paypalCancel').hidden,false);
-  assert.match(h.node('paypalStatus').textContent,/blockiert/);
+  assert.match(h.node('paypalRetry').textContent,/ohne Pop-up/);
+  const pending=JSON.parse(h.saved.get('dragemorPayPalPending'));
+  assert.equal(pending.fallbackApprovalUrl,approvalUrl);
+  const reloaded=harness({pending});await reloaded.open();
+  assert.match(reloaded.node('paypalRetry').textContent,/ohne Pop-up/);
+  reloaded.node('paypalRetry').click();
+  assert.equal(reloaded.redirect,approvalUrl);assert.equal(reloaded.requests.length,0);
+  assert.equal(JSON.parse(reloaded.saved.get('dragemorPayPalPending')).fallbackApprovalUrl,undefined);
+  h.node('paypalRetry').click();
+  assert.equal(h.redirect,approvalUrl);assert.equal(h.requests.length,1);
+  assert.equal(JSON.parse(h.saved.get('dragemorPayPalPending')).token,pendingOrder.token);
 });
 test('other tab result is verified via server without a second capture',async()=>{
   const h=harness({newTab:true});await h.open();await h.context.beginPayPalCheckout();
