@@ -7263,38 +7263,40 @@ function navigateShop(kind, value){
 <div id="cartBackdrop" class="cart-backdrop" onclick="closeCart()"></div>
 <aside id="cartDrawer" class="cart-drawer" aria-label="Warenkorb">
   <div class="cart-head"><h2>Warenkorb</h2><button class="cart-close" type="button" onclick="closeCart()" aria-label="Warenkorb schließen">×</button></div>
-  <p class="cart-note" style="padding:0 16px;">Ein Stück im Warenkorb ist noch nicht reserviert. Erst während des Bezahlvorgangs wird der Bestand gesichert. Nach Ablauf bleibt ein verfügbares Stück im Warenkorb.</p>
+  <p class="cart-note cart-stock-note">Einzelstücke werden erst beim Bezahlvorgang reserviert.</p>
   <button type="button" class="voucher-remove" data-dp-favourites-open style="margin:0 16px 8px;align-self:flex-start">♡ Merkliste</button>
   <p id="cartRemovalNotice" class="cart-note" role="status" hidden></p>
   <p id="cartOwnReservation" class="cart-note" hidden></p>
   <div id="cartItems" class="cart-items"></div>
   <div class="cart-footer">
-    <div class="voucher-box">
-      <label for="voucherCode">Gutscheincode</label>
+    <details class="voucher-box" id="cartVoucherDetails">
+      <summary>Gutschein einlösen</summary>
+      <label for="voucherCode" class="cart-voucher-label">Gutscheincode</label>
       <div class="voucher-row">
         <input id="voucherCode" type="text" placeholder="z. B. DRG-…-15" autocomplete="off" maxlength="80">
         <button id="voucherApplyButton" class="voucher-apply" type="button" onclick="applyVoucher()">Einlösen</button>
       </div>
       <p id="voucherStatus" class="voucher-status">Gutscheincode vollständig eingeben.</p>
       <button id="voucherRemoveButton" class="voucher-remove" type="button" onclick="removeVoucher()" style="display:none;">Gutschein entfernen</button>
-    </div>
+    </details>
     <div class="cart-summary-row"><span>Warenwert</span><span id="cartTotal">0,00 €</span></div>
     <div id="voucherDiscountRow" class="cart-summary-row discount" style="display:none;"><span>Gutschein</span><span id="voucherDiscount">−0,00 €</span></div>
-    <div id="cartAfterVoucherRow" class="cart-summary-row final" style="display:none;"><span>Warenwert nach Gutschein</span><span id="cartAfterVoucher">0,00 €</span></div>
-    <p class="cart-note" style="margin:10px 0 13px;">Versand: 6,99 € pro Bestellung innerhalb Deutschlands (DHL Paket, versichert). Vorrätige Keramik wird in der Regel innerhalb von 1–2 Werktagen nach Bestelleingang verschickt; die DHL-Laufzeit kommt hinzu. Der Gesamtbetrag wird im Checkout vor der Zahlung angezeigt.</p>
-    <p class="cart-note" style="margin:0 0 8px;">Bestellen ohne Kundenkonto.</p>
-    <div id="paypalCheckout" hidden style="margin:12px 0;">
+    <div id="cartAfterVoucherRow" class="cart-summary-row" hidden style="display:none;"><span>Warenwert nach Gutschein</span><span id="cartAfterVoucher">0,00 €</span></div>
+    <div class="cart-summary-row"><span>Versand (DE)</span><span id="cartShipping">0,00 €</span></div>
+    <div class="cart-summary-row final"><span>Voraussichtlicher Gesamtbetrag</span><span id="cartGrandTotal">0,00 €</span></div>
+    <p class="cart-note cart-shipping-note">DHL versichert · Versand vorrätiger Keramik in 1–2 Werktagen, zzgl. Laufzeit.</p>
+    <button id="cartCheckout" class="cart-checkout" type="button" onclick="startStripeCheckout()" disabled>Zur Kasse – Karte &amp; weitere Zahlarten</button>
+    <div id="paypalCheckout" hidden>
       <button id="paypalChoose" type="button" class="cart-checkout" style="background:#ffc439;color:#172c4b;" disabled>Mit PayPal bezahlen</button>
       <div id="paypalButtons"></div>
       <p id="paypalStatus" class="cart-note" role="status" aria-live="polite"></p>
       <button id="paypalRetry" type="button" class="voucher-apply" hidden>Zahlung fortsetzen / Status prüfen</button>
       <button id="paypalCancel" type="button" class="voucher-remove" hidden>Offenen PayPal-Vorgang schließen</button>
     </div>
-    <button id="cartCheckout" class="cart-checkout" type="button" onclick="startStripeCheckout()" disabled>Zur Kasse – Karte &amp; weitere Zahlarten</button>
     <button id="cancelStripeCheckout" class="voucher-remove" type="button" onclick="cancelPreparedStripeCheckout()" hidden>Bezahlvorgang abbrechen</button>
     <p id="checkoutStatus" class="cart-note" role="status">Sichere Bezahlung.</p>
     <div class="dp-cart-assurance">
-      <p>An der sicheren Kasse werden die für dein Gerät und deine Bestellung verfügbaren Zahlungsarten angezeigt.</p>
+      <p>Sicher bestellen · Ohne Kundenkonto</p>
       <p><a href="#widerruf" onclick="return dragemorOpenInfoSection(event,'widerruf')">Informationen zum Widerrufsrecht</a> · <a href="#kontakt" onclick="return dragemorOpenInfoSection(event,'kontakt')">Fragen zur Bestellung?</a></p>
     </div>
 
@@ -7452,6 +7454,9 @@ function renderVoucherSummary(sum){
   const afterRow=document.getElementById('cartAfterVoucherRow');
   const discountEl=document.getElementById('voucherDiscount');
   const afterEl=document.getElementById('cartAfterVoucher');
+  const voucherDetails=document.getElementById('cartVoucherDetails');
+  const voucherSummary=voucherDetails?.querySelector('summary');
+  if(voucherSummary) voucherSummary.textContent=dragemorVoucher?'Gutschein aktiv – ändern':'Gutschein einlösen';
   if(!dragemorVoucher){
     if(remove) remove.style.display='none';
     if(discountRow) discountRow.style.display='none';
@@ -7641,15 +7646,24 @@ function renderCart(){
     const own=currentPreparedStripeCheckout() && reserved;
     if(reserved){const label=info.querySelector('.cart-item-coming');if(label){label.dataset.dpReservation=own?String(new Date(currentPreparedStripeCheckout().expiresAt).toISOString()):liveProduct.reservedUntil||'';label.dataset.dpOwn=String(!!own);}}
     const remember=document.createElement('button');remember.type='button';remember.className='voucher-remove';remember.dataset.dpFavourite=item.id;remember.dataset.dpName=liveProduct?dragemorDisplayName(liveProduct):item.name;remember.textContent='♡ Stück merken';info.append(remember);
-    row.querySelector('.cart-remove').onclick=()=>removeCartItem(item.id); box.appendChild(row);
+    const remove=row.querySelector('.cart-remove');
+    remove.onclick=()=>removeCartItem(item.id);
+    const actions=document.createElement('div');actions.className='cart-item-actions';actions.append(remember,remove);info.append(actions);
+    box.appendChild(row);
   });
   const hasComingSoon=cartHasComingSoon();
   const hasMissing=dragemorCart.some(item => !getLiveProduct(item) || deletedProductIds.has(item.id));
   const purchasableItems=dragemorCart.filter(item =>
       getLiveProduct(item)?.available === true && !deletedProductIds.has(item.id));
   const sum=purchasableItems.reduce((a,x)=>a+Number(x.price||0),0);
-  total.textContent=sum.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+  total.textContent=euroNumber(sum);
   renderVoucherSummary(sum);
+  // Match the current Stripe and PayPal rate; checkout still validates all prices.
+  const shipping=purchasableItems.length?6.99:0;
+  const discount=Math.min(Math.round(sum*100),Math.max(0,Number(dragemorVoucher?.balance || 0)));
+  const grandTotal=Math.max(0,Math.round(sum*100)-discount+Math.round(shipping*100))/100;
+  document.getElementById('cartShipping').textContent=euroNumber(shipping);
+  document.getElementById('cartGrandTotal').textContent=euroNumber(grandTotal);
   const prepared=currentPreparedStripeCheckout();
   const ownNote=document.getElementById('cartOwnReservation');
   if(ownNote){ownNote.hidden=!prepared;if(prepared){ownNote.dataset.dpReservation=String(new Date(prepared.expiresAt).toISOString());ownNote.dataset.dpOwn='true';}else{delete ownNote.dataset.dpReservation;ownNote.textContent='';}}
@@ -8476,5 +8490,39 @@ function toggleCustomerAccount() {
 <script src="/paypal-checkout.js" defer></script>
 <!-- Optional original atelier photographs; existing images remain when the file is absent. -->
 <script src="/atelier-fotos.js" defer></script>
+<style id="dp-compact-cart">
+#cartCheckout::before,#expressBuyButton::before{content:none!important;display:none!important}
+#cartDrawer{box-sizing:border-box;height:100dvh;overscroll-behavior:contain}
+#cartDrawer .cart-head{flex-shrink:0;padding:12px 18px}
+#cartDrawer .cart-head h2{font-size:1.55rem;line-height:1.15}
+#cartDrawer .cart-stock-note{padding:0 18px;margin:9px 0 2px;font-size:.8rem;line-height:1.4}
+#cartDrawer .cart-items{padding:4px 18px}
+#cartDrawer .cart-item{grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:start;padding:10px 0}
+#cartDrawer .cart-item img{width:58px;height:58px;border-radius:8px}
+#cartDrawer .cart-item h3{font-size:1rem;line-height:1.25;margin:0 0 3px}
+#cartDrawer .cart-item p{font-size:.95rem;line-height:1.3}
+#cartDrawer .cart-item-actions{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:3px}
+#cartDrawer .cart-item-actions button{width:auto;min-width:0;min-height:32px;max-width:100%;margin:0;padding:4px 0;border:0;border-radius:0;background:transparent;color:#53604f;box-shadow:none;font-size:.8rem;line-height:1.25;white-space:normal;text-align:left;text-decoration:underline;text-underline-offset:2px}
+#cartDrawer .cart-footer{padding:12px 18px max(16px,env(safe-area-inset-bottom))}
+#cartDrawer .voucher-box{margin:0 0 10px;padding:0 12px;border-radius:10px}
+#cartDrawer .voucher-box summary{cursor:pointer;min-height:42px;padding:10px 0;line-height:1.35;font-size:.95rem;font-weight:600;color:#354333}
+#cartDrawer .voucher-box[open]{padding-bottom:10px}
+#cartDrawer .voucher-box .cart-voucher-label{font-size:.78rem;margin:0 0 4px}
+#cartDrawer .voucher-row{display:flex;flex-wrap:nowrap;gap:6px;align-items:stretch}
+#cartDrawer .voucher-row input{flex:1 1 0;min-width:0;width:0;padding:8px;font-size:1rem}
+#cartDrawer .voucher-row button{flex:0 0 auto;width:auto;min-width:0;padding:8px 12px;margin:0;font-size:.85rem}
+#cartDrawer .voucher-status{font-size:.78rem;line-height:1.35;margin:6px 0 0}
+#cartDrawer .cart-summary-row{font-size:.9rem;line-height:1.35;margin:5px 0;gap:8px;align-items:baseline}
+#cartDrawer .cart-summary-row span:last-child{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cartDrawer .cart-summary-row.final{margin-top:7px;padding-top:8px;font-size:1rem}
+#cartDrawer .cart-shipping-note{font-size:.78rem;line-height:1.35;margin:6px 0 10px}
+#cartDrawer .cart-checkout{font-size:1rem;line-height:1.25;padding:12px 10px;min-height:46px;margin:0;width:100%;border-radius:24px}
+#cartDrawer #paypalCheckout{margin:8px 0}
+#cartDrawer #paypalStatus:empty{display:none}
+#cartDrawer #checkoutStatus,#cartDrawer #paypalStatus{font-size:.8rem;line-height:1.4;margin:6px 0}
+#cartDrawer .dp-cart-assurance{font-size:.75rem;line-height:1.35;margin-top:6px;padding-top:8px}
+#cartDrawer .dp-cart-assurance p{margin:0 0 4px}
+@media(max-width:600px){#cartDrawer{width:100%;max-width:100%;right:-100%}#cartDrawer.open{right:0}#cartDrawer .cart-head,#cartDrawer .cart-items,#cartDrawer .cart-footer{padding-left:14px;padding-right:14px}#cartDrawer .cart-stock-note{padding-left:14px;padding-right:14px}}
+</style>
 </body>
 </html>
