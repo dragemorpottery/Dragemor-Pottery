@@ -7254,9 +7254,10 @@ function navigateShop(kind, value){
 <div id="cartBackdrop" class="cart-backdrop" onclick="closeCart()"></div>
 <aside id="cartDrawer" class="cart-drawer" aria-label="Warenkorb">
   <div class="cart-head"><h2>Warenkorb</h2><button class="cart-close" type="button" onclick="closeCart()" aria-label="Warenkorb schließen">×</button></div>
-  <p class="cart-note" style="padding:0 16px;">Im Warenkorb liegende Stücke sind erst während des Stripe-Bezahlvorgangs reserviert. Nach Ablauf bleibt ein verfügbares Stück im Warenkorb.</p>
+  <p class="cart-note" style="padding:0 16px;">Ein Stück im Warenkorb ist noch nicht reserviert. Erst während des Bezahlvorgangs wird der Bestand gesichert. Nach Ablauf bleibt ein verfügbares Stück im Warenkorb.</p>
   <button type="button" class="voucher-remove" data-dp-favourites-open style="margin:0 16px 8px;align-self:flex-start">♡ Merkliste</button>
   <p id="cartRemovalNotice" class="cart-note" role="status" hidden></p>
+  <p id="cartOwnReservation" class="cart-note" hidden></p>
   <div id="cartItems" class="cart-items"></div>
   <div class="cart-footer">
     <div class="voucher-box">
@@ -7640,6 +7641,8 @@ function renderCart(){
   total.textContent=sum.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
   renderVoucherSummary(sum);
   const prepared=currentPreparedStripeCheckout();
+  const ownNote=document.getElementById('cartOwnReservation');
+  if(ownNote){ownNote.hidden=!prepared;if(prepared){ownNote.dataset.dpReservation=String(new Date(prepared.expiresAt).toISOString());ownNote.dataset.dpOwn='true';}else{delete ownNote.dataset.dpReservation;ownNote.textContent='';}}
   const hasReservation=cartHasReservation();
   const cancelButton=document.getElementById('cancelStripeCheckout');
   cancelButton.hidden=!currentPreparedStripeCheckout(false)?.stockReservation;
@@ -7817,7 +7820,9 @@ function prepareCartButton(product){
   }
   let favourite=detail.querySelector("#productFavourite");
   if(!favourite){favourite=document.createElement("button");favourite.id="productFavourite";favourite.type="button";favourite.className="product-share-button";favourite.textContent="♡ Stück merken";note.after(favourite);}
-  favourite.dataset.dpFavourite=product.id;favourite.dataset.dpName=dragemorDisplayName(product);window.DragemorGuest?.sync();
+  favourite.dataset.dpFavourite=product.id;favourite.dataset.dpName=dragemorDisplayName(product);
+  if(!detail.querySelector('#productFavouritesOpen')){const list=document.createElement('button');list.id='productFavouritesOpen';list.type='button';list.className='product-share-button';list.setAttribute('data-dp-favourites-open','');list.textContent='♡ Merkliste';favourite.after(list);}
+  window.DragemorGuest?.sync();
   const price=numericEuroPrice(product.price);
   const already=dragemorCart.some(x=>x.id===product.id);
   delete note.dataset.dpReservation;
