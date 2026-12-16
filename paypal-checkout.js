@@ -8,7 +8,7 @@
   const retry = document.getElementById('paypalRetry');
   const cancel = document.getElementById('paypalCancel');
   if (!box) return;
-  let configPromise, sdkPromise, rendered = false, busy = false, pending = null, unavailable = true;
+  let configPromise, sdkPromise, rendered = false, busy = false, loading = false, enabled = false, pending = null, unavailable = true;
   const storageKey = 'dragemorPayPalPending';
   try { pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) {}
   if (pending && (!pending.orderId || !pending.token || !Array.isArray(pending.items))) pending = null;
@@ -25,22 +25,31 @@
     return data;
   }
   function refresh() {
-    choose.disabled = busy || unavailable || !!pending;
+    choose.disabled = loading || busy || unavailable || !!pending;
     retry.hidden = !pending;
     retry.disabled = busy;
     cancel.hidden = !pending; cancel.disabled = busy;
     buttons.style.pointerEvents = busy || unavailable || pending ? 'none' : '';
     buttons.style.opacity = busy || unavailable || pending ? '.5' : '';
+    window.updateExpressBuyButton?.();
   }
   window.refreshPayPalCheckout = function (disabled) {
     unavailable = !!disabled;
     refresh();
     if (!document.getElementById('cartDrawer')?.classList.contains('open')) return;
-    if (!configPromise) {
-      configPromise = fetch(endpoint, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(); return r.json(); });
-      configPromise.then(cfg => { box.hidden = !cfg.enabled; }).catch(() => { box.hidden = true; configPromise = null; });
-    }
+    void prepareConfig();
   };
+  function prepareConfig() {
+    if (!configPromise) {
+      configPromise = fetch(endpoint, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(cfg => {
+        enabled = !!(cfg.enabled && cfg.clientId); box.hidden = !enabled; refresh(); return cfg;
+      }).catch(() => { enabled = false; box.hidden = true; configPromise = null; refresh(); return null; });
+    }
+    return configPromise;
+  }
+  window.preparePayPalExpress = prepareConfig;
+  window.isPayPalExpressAvailable = () => enabled;
+  window.isPayPalCheckoutBusy = () => loading || busy || !!pending;
   function loadSdk(clientId) {
     if (!sdkPromise) sdkPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -95,12 +104,12 @@
   }
   retry.addEventListener('click', () => check('capture'));
   cancel.addEventListener('click', () => check('cancel'));
-  choose.addEventListener('click', async () => {
-    if (busy || unavailable || pending) return;
-    choose.disabled = true;
+  async function beginPayPalCheckout() {
+    if (loading || busy || unavailable || pending) return;
+    loading = true; refresh();
     message('PayPal wird geladen …');
     try {
-      const cfg = await configPromise;
+      const cfg = await prepareConfig();
       if (!cfg?.enabled) throw new Error('PayPal ist momentan nicht verfügbar.');
       const sdk = await loadSdk(cfg.clientId);
       if (!rendered) {
@@ -108,10 +117,11 @@
           fundingSource: sdk.FUNDING.PAYPAL,
           style: { layout: 'vertical', color: 'gold', label: 'pay', shape: 'rect', height: 45 },
           onClick: (_data, actions) => {
-            if (busy || unavailable || pending) return actions.reject();
+            if (loading || busy || unavailable || pending || window.isStripeCheckoutActive?.()) return actions.reject();
             return actions.resolve();
           },
           createOrder: async () => {
+            if (busy || unavailable || pending || window.isStripeCheckoutActive?.()) throw new Error('Ein Bezahlvorgang ist bereits offen.');
             busy = true; refresh();
             const items = dragemorCart.map(i => ({ id: i.id }));
             const voucherCode = dragemorVoucher?.code || '';
@@ -137,8 +147,11 @@
       choose.hidden = true;
       message('Mit PayPal bezahlen. Versand innerhalb Deutschlands: 6,99 €.');
     } catch (e) { message(e.message); }
-    finally { refresh(); }
-  });
+    finally { loading = false; refresh(); }
+  }
+  choose.addEventListener('click', beginPayPalCheckout);
+  window.beginPayPalCheckout = beginPayPalCheckout;
+  if (document.getElementById('productPayPalButton')?.id === 'productPayPalButton') void prepareConfig();
   if (pending) message('Eine PayPal-Zahlung ist noch offen. Bitte zuerst den Status prüfen.');
   refresh();
 })();
