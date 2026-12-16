@@ -93,11 +93,11 @@ export default async function handler(req, res) {
       sql`SELECT to_regclass('public.deleted_products') AS relation`,
       sql`SELECT to_regclass('public.stripe_stock_claims') AS relation`
     ]);
-    const reservedIds = new Set();
+    const reservedIds = new Map();
     if (stockTable[0]?.relation) {
       await refreshExpiredStripeClaims(sql);
-      const claims = await sql`SELECT unnest(product_ids) AS product_id FROM stripe_stock_claims WHERE status = 'active'`;
-      for (const claim of claims) reservedIds.add(claim.product_id);
+      const claims = await sql`SELECT unnest(product_ids) AS product_id, created_at + INTERVAL '31 minutes' AS reserved_until FROM stripe_stock_claims WHERE status = 'active'`;
+      for (const claim of claims) reservedIds.set(claim.product_id, claim.reserved_until);
     }
     const products = rows.map(({ image_count, ...record }) => {
       const imageCount = Number(image_count || 0);
@@ -106,6 +106,7 @@ export default async function handler(req, res) {
       return {
         ...record,
         reserved: record.status === 'available' && reservedIds.has(record.product_id),
+        reservedUntil: record.status === 'available' ? reservedIds.get(record.product_id) || null : null,
         images: imageCount > 0 ? [previewUrl] : [],
         imageCount
       };
