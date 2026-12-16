@@ -7955,7 +7955,8 @@ openProduct = function(type,index,pushHistory=true){
 .order-success-card p{margin:0 auto 14px;max-width:510px;color:#465342;line-height:1.7}
 .order-success-button{margin-top:18px;padding:13px 24px;border:1px solid #b28a4b;border-radius:999px;background:#354333;color:#f4ead8;font:inherit;font-weight:700;cursor:pointer}
 .order-success-button:hover{background:#4b6048}
-@media(max-width:600px){.order-success-card{padding:36px 22px}.order-success-mark{width:60px;height:60px}}
+.order-success-card{box-sizing:border-box;max-height:calc(100dvh - 44px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:600px){.order-success-overlay{padding:12px}.order-success-card{padding:24px 20px;max-height:calc(100dvh - 24px)}.order-success-mark{width:48px;height:48px;margin-bottom:12px}.order-success-card h2{margin-bottom:14px}.order-success-card p{line-height:1.55;margin-bottom:12px}.order-success-button{margin-top:8px}}
 </style>
 <script>
 function closeOrderSuccess(){
