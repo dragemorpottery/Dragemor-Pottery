@@ -7262,9 +7262,8 @@ function navigateShop(kind, value){
 <script src="/guest-shop.js"></script>
 <div id="cartBackdrop" class="cart-backdrop" onclick="closeCart()"></div>
 <aside id="cartDrawer" class="cart-drawer" aria-label="Warenkorb">
-  <div class="cart-head"><h2>Warenkorb</h2><button class="cart-close" type="button" onclick="closeCart()" aria-label="Warenkorb schließen">×</button></div>
+  <div class="cart-head"><h2>Warenkorb</h2><div class="cart-head-actions"><button type="button" class="cart-favourites" data-dp-favourites-open data-dp-favourites-compact aria-label="Merkliste (0)">♡ 0</button><button class="cart-close" type="button" onclick="closeCart()" aria-label="Warenkorb schließen">×</button></div></div>
   <p class="cart-note cart-stock-note">Einzelstücke werden erst beim Bezahlvorgang reserviert.</p>
-  <button type="button" class="voucher-remove" data-dp-favourites-open style="margin:0 16px 8px;align-self:flex-start">♡ Merkliste</button>
   <p id="cartRemovalNotice" class="cart-note" role="status" hidden></p>
   <p id="cartOwnReservation" class="cart-note" hidden></p>
   <div id="cartItems" class="cart-items"></div>
@@ -7283,9 +7282,10 @@ function navigateShop(kind, value){
     <div id="voucherDiscountRow" class="cart-summary-row discount" style="display:none;"><span>Gutschein</span><span id="voucherDiscount">−0,00 €</span></div>
     <div id="cartAfterVoucherRow" class="cart-summary-row" hidden style="display:none;"><span>Warenwert nach Gutschein</span><span id="cartAfterVoucher">0,00 €</span></div>
     <div class="cart-summary-row"><span>Versand (DE)</span><span id="cartShipping">0,00 €</span></div>
-    <div class="cart-summary-row final"><span>Voraussichtlicher Gesamtbetrag</span><span id="cartGrandTotal">0,00 €</span></div>
+    <div class="cart-summary-row final"><span>Gesamtbetrag inkl. Versand</span><span id="cartGrandTotal">0,00 €</span></div>
     <p class="cart-note cart-shipping-note">DHL versichert · Versand vorrätiger Keramik in 1–2 Werktagen, zzgl. Laufzeit.</p>
-    <button id="cartCheckout" class="cart-checkout" type="button" onclick="startStripeCheckout()" disabled>Zur Kasse – Karte &amp; weitere Zahlarten</button>
+    <button id="cartCheckout" class="cart-checkout" type="button" onclick="startStripeCheckout()" disabled>Zur Kasse</button>
+    <p class="cart-note cart-payment-methods">Karte &amp; weitere verfügbare Zahlungsarten</p>
     <div id="paypalCheckout" hidden>
       <button id="paypalChoose" type="button" class="cart-checkout" style="background:#ffc439;color:#172c4b;" disabled>Mit PayPal bezahlen</button>
       <div id="paypalButtons"></div>
@@ -7294,7 +7294,7 @@ function navigateShop(kind, value){
       <button id="paypalCancel" type="button" class="voucher-remove" hidden>Offenen PayPal-Vorgang schließen</button>
     </div>
     <button id="cancelStripeCheckout" class="voucher-remove" type="button" onclick="cancelPreparedStripeCheckout()" hidden>Bezahlvorgang abbrechen</button>
-    <p id="checkoutStatus" class="cart-note" role="status">Sichere Bezahlung.</p>
+    <p id="checkoutStatus" class="cart-note" role="status"></p>
     <div class="dp-cart-assurance">
       <p>Sicher bestellen · Ohne Kundenkonto</p>
       <p><a href="#widerruf" onclick="return dragemorOpenInfoSection(event,'widerruf')">Informationen zum Widerrufsrecht</a> · <a href="#kontakt" onclick="return dragemorOpenInfoSection(event,'kontakt')">Fragen zur Bestellung?</a></p>
@@ -7362,7 +7362,7 @@ function currentPreparedStripeCheckout(matchCart=true){
 
 function clearPreparedStripeCheckout(){
   const checkout=document.getElementById('cartCheckout');
-  if(checkout && !checkout.disabled) checkout.textContent='Zur Kasse – Karte & weitere Zahlarten';
+  if(checkout && !checkout.disabled) checkout.textContent='Zur Kasse';
 }
 
 function forgetPreparedStripeCheckout(){
@@ -7673,9 +7673,9 @@ function renderCart(){
   cancelButton.disabled=stripeCheckoutStarting;
   checkout.disabled=stripeCheckoutStarting || !catalogSyncSucceeded || !dragemorCart.length ||
       hasMissing || hasComingSoon || cartHasPendingAvailability() || (hasReservation && !prepared);
-  if(!stripeCheckoutStarting) checkout.textContent=prepared ? 'Zahlung fortsetzen' : 'Zur Kasse – Karte & weitere Zahlarten';
+  if(!stripeCheckoutStarting) checkout.textContent=prepared ? 'Zahlung fortsetzen' : 'Zur Kasse';
   const status=document.getElementById("checkoutStatus");
-  if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>Stück nicht verfügbar</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
+  if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>Stück nicht verfügbar</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : '';
   if(window.refreshPayPalCheckout) window.refreshPayPalCheckout(checkout.disabled || hasReservation || !!prepared);
   updateExpressBuyButton();
   window.DragemorGuest?.sync();window.DragemorGuest?.tick();
@@ -7746,7 +7746,7 @@ async function startStripeCheckout(){
   }catch(error){
     console.error('Stripe Checkout Fehler:',error);
     if(status) status.textContent=error.message || 'Checkout konnte nicht gestartet werden.';
-    checkout.textContent='Zur Kasse – Karte & weitere Zahlarten';
+    checkout.textContent='Zur Kasse';
   }finally{
     stripeCheckoutStarting=false;
     const prepared=currentPreparedStripeCheckout();
@@ -8522,7 +8522,24 @@ function toggleCustomerAccount() {
 #cartDrawer #checkoutStatus,#cartDrawer #paypalStatus{font-size:.8rem;line-height:1.4;margin:6px 0}
 #cartDrawer .dp-cart-assurance{font-size:.75rem;line-height:1.35;margin-top:6px;padding-top:8px}
 #cartDrawer .dp-cart-assurance p{margin:0 0 4px}
-@media(max-width:600px){#cartDrawer{width:100%;max-width:100%;right:-100%}#cartDrawer.open{right:0}#cartDrawer .cart-head,#cartDrawer .cart-items,#cartDrawer .cart-footer{padding-left:14px;padding-right:14px}#cartDrawer .cart-stock-note{padding-left:14px;padding-right:14px}}
+#cartDrawer,#cartDrawer *{box-sizing:border-box}
+#cartDrawer .cart-head{gap:8px;min-width:0}
+#cartDrawer .cart-head h2{flex:1;min-width:0}
+#cartDrawer .cart-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+#cartDrawer .cart-head-actions button{width:auto;min-width:40px;height:40px;margin:0;padding:4px 8px;border:0;background:transparent;box-shadow:none;color:#354333;font-size:1.05rem;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+#cartDrawer .cart-head-actions .cart-close{font-size:1.5rem}
+#cartDrawer .cart-favourites{border:1px solid #aebba7!important;border-radius:20px}
+#cartDrawer .cart-head,#cartDrawer .cart-items,#cartDrawer .cart-footer{width:100%;max-width:100%;min-width:0;margin-inline:0}
+#cartDrawer .cart-summary-row span:first-child{min-width:0;overflow-wrap:anywhere}
+#cartDrawer .cart-payment-methods{font-size:.76rem;line-height:1.3;text-align:center;margin:4px 0 8px}
+#cartDrawer #checkoutStatus:empty{display:none}
+@media(max-width:600px){
+  #cartDrawer{position:fixed;inset:0 0 auto 0;width:auto!important;max-width:100dvw;min-width:0;margin:0;border:0;transform:translateX(100%);transition:transform .25s ease;visibility:hidden;overflow-x:hidden}
+  #cartDrawer.open{inset:0 0 auto 0;transform:translateX(0);visibility:visible}
+  #cartDrawer .cart-head,#cartDrawer .cart-items,#cartDrawer .cart-footer{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  #cartDrawer .cart-stock-note{padding-left:16px;padding-right:16px}
+  #cartDrawer .cart-checkout{max-width:100%}
+}
 </style>
 </body>
 </html>

@@ -32,7 +32,11 @@
       button.textContent = saved ? '♥ Gemerkt' : '♡ Stück merken';
       button.setAttribute('aria-pressed',String(saved));
     });
-    document.querySelectorAll('[data-dp-favourites-open]').forEach(button=>{button.textContent='♡ Merkliste ('+items.length+')';});
+    document.querySelectorAll('[data-dp-favourites-open]').forEach(button=>{
+      const label='Merkliste ('+items.length+')';
+      button.textContent=button.hasAttribute('data-dp-favourites-compact')?'♡ '+items.length:'♡ '+label;
+      button.setAttribute('aria-label',label);
+    });
   }
   function toggle(id,name) {
     if(!valid(id)) return;
