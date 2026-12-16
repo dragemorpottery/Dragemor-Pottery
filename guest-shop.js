@@ -92,7 +92,7 @@
         note.dataset.dpReservation=product.reservedUntil||'';
       }else if(note)note.remove();
       const link=document.getElementById('dp-seo-shop-link');
-      if(link){link.href=product?.status==='available'?'/#'+encodeURIComponent(label.dataset.dpProduct):'/';link.textContent=product?.status==='available'?'Dieses Stück im Shop ansehen':'Weitere Keramik entdecken';}
+      if(link){link.href=product?.status==='available'?'/?product='+encodeURIComponent(label.dataset.dpProduct):'/';link.textContent=product?.status==='available'?'Dieses Stück im Shop ansehen':'Weitere Keramik entdecken';}
       tick();
     }catch{}finally{checking=false;}
   }

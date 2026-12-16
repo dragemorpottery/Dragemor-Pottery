@@ -6818,8 +6818,16 @@ if (initialHash.startsWith("#shop-")) document.getElementById("shop-category-hom
 
   // Direct product links (e.g. from Instagram) must wait for the live catalog.
   // Do not change normal category navigation or the checkout flow.
-  if (/^#(?:produkt|keramik|leder)-[A-Za-z0-9_-]+$/.test(hash)) {
-    const productId = hash.slice(1);
+  const productParam = new URLSearchParams(window.location.search).get('product');
+  const validProductParam = typeof productParam === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(productParam);
+  if (validProductParam || /^#(?:produkt|keramik|leder|weihnachten|sandbox)-[A-Za-z0-9_-]{1,100}$/.test(hash)) {
+    const productId = validProductParam ? productParam : hash.slice(1);
+    if (validProductParam) {
+      const current = new URL(window.location.href);
+      current.searchParams.delete('product');
+      current.hash = productId;
+      history.replaceState(history.state, '', current.href);
+    }
     const loaded = catalogSyncSucceeded || await refreshShopProductData();
     if (loaded) {
       await openProductById(productId);
