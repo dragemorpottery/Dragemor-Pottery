@@ -32,7 +32,11 @@
       button.textContent = saved ? '♥ Gemerkt' : '♡ Stück merken';
       button.setAttribute('aria-pressed',String(saved));
     });
-    document.querySelectorAll('[data-dp-favourites-open]').forEach(button=>{button.textContent='♡ Merkliste ('+items.length+')';});
+    document.querySelectorAll('[data-dp-favourites-open]').forEach(button=>{
+      const label='Merkliste ('+items.length+')';
+      button.textContent=button.hasAttribute('data-dp-favourites-compact')?'♡ '+items.length:'♡ '+label;
+      button.setAttribute('aria-label',label);
+    });
   }
   function toggle(id,name) {
     if(!valid(id)) return;
@@ -92,10 +96,34 @@
         note.dataset.dpReservation=product.reservedUntil||'';
       }else if(note)note.remove();
       const link=document.getElementById('dp-seo-shop-link');
-      if(link){link.href=product?.status==='available'?'/#'+encodeURIComponent(label.dataset.dpProduct):'/';link.textContent=product?.status==='available'?'Dieses Stück im Shop ansehen':'Weitere Keramik entdecken';}
+      const purchasable=product?.status==='available'&&!product.reserved&&Number.isInteger(Number(product.price))&&Number(product.price)>0;
+      const panel=document.getElementById('dp-seo-purchase');
+      if(panel)panel.hidden=!purchasable;
+      if(link){link.href=product?.status==='available'?'/?product='+encodeURIComponent(label.dataset.dpProduct):'/';link.textContent=product?.status==='available'?'Zum Stück im Shop':'Weitere Keramik entdecken';link.hidden=purchasable;}
       tick();
     }catch{}finally{checking=false;}
   }
-  function init(){sync();tick();setInterval(tick,15000);if(document.getElementById('dp-seo-availability')){void checkSeo();setInterval(checkSeo,30000);window.addEventListener('focus',checkSeo);}}
+  function initSeoPurchase(){
+    const panel=document.getElementById('dp-seo-purchase');
+    if(!panel)return;
+    const pp=panel.querySelector('[data-dp-buy="paypal"]');
+    fetch('/api/create-checkout-session?provider=paypal',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(cfg=>{if(pp)pp.hidden=!(cfg?.enabled&&cfg?.clientId);}).catch(()=>{});
+    let navigating=false;
+    panel.addEventListener('click',e=>{
+      const button=e.target.closest?.('[data-dp-buy]');
+      if(!button||button.disabled||panel.hidden||navigating)return;
+      const id=panel.dataset.product,action=button.dataset.dpBuy;
+      if(!valid(id)||!['cart','stripe','paypal'].includes(action))return;
+      navigating=true;
+      const status=document.getElementById('dp-seo-purchase-status');
+      if(status)status.textContent='Dein Stück wird vorbereitet …';
+      try{
+        sessionStorage.setItem('dragemorSeoPurchaseIntent',JSON.stringify({id,action,createdAt:Date.now()}));
+      }catch{if(status)status.textContent='Bitte wähle im Shop deine Zahlungsart.';}
+      window.location.assign('/?product='+encodeURIComponent(id));
+    });
+    window.addEventListener('pageshow',()=>{navigating=false;const status=document.getElementById('dp-seo-purchase-status');if(status)status.textContent='';});
+  }
+  function init(){sync();tick();setInterval(tick,15000);if(document.getElementById('dp-seo-availability')){initSeoPurchase();void checkSeo();setInterval(checkSeo,30000);window.addEventListener('focus',checkSeo);}}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

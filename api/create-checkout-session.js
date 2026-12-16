@@ -143,6 +143,9 @@ async function createStripeCoupon(stripeSecretKey, voucher) {
 
 export default async function handler(req, res) {
   if (req.query?.provider === 'paypal') return paypalCheckout(req, res);
+  if (process.env.VERCEL_ENV === "preview" && !/^(sk|rk)_test_/.test(process.env.STRIPE_TEST_SECRET_KEY || "")) {
+    return res.status(503).json({error:"Stripe-Testmodus ist nicht sicher eingerichtet."});
+  }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Methode nicht erlaubt." });
   }
