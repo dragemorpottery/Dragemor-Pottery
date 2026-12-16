@@ -5605,6 +5605,7 @@ section,
                 Für Funktionen wie Anmeldung, Sitzung und Warenkorb können technisch notwendige Cookies oder
                 vergleichbare Speichertechniken im Browser eingesetzt werden. Sie dienen ausschließlich dazu,
                 die von dir gewünschten Funktionen der Website bereitzustellen und die Sitzung sicher zu führen.
+                Wenn du ein Stück aktiv merkst, speichert die Merkliste seine Produktkennung und Bezeichnung lokal in deinem Browser. Die Liste wird nicht mit deinem Kundenkonto synchronisiert. Du kannst die Einträge in der Merkliste oder durch Löschen der Website-Daten entfernen.
             </p>
 
             <h3>8. Instagram</h3>
@@ -6146,6 +6147,8 @@ async function loadDatabaseProducts() {
                 _databaseGalleryVersion: sameGallery ? record.updated_at : null,
                 price,
                 reserved: record.reserved === true,
+                reservedUntil: record.reservedUntil || null,
+                stockStatus: record.status,
                 available: record.status === "available"
             };
             if (!merged.images.length) continue;
@@ -6224,6 +6227,7 @@ async function loadDatabaseProducts() {
                 !deletedProductIds.has(item.id) && !!(shopProducts[item.type] || [])
                     .some(product => product.id === item.id));
             changed = dragemorCart.length !== previousCartLength;
+            if(changed) showCartRemovalNotice();
             dragemorCart.forEach(item => {
                 const live = (shopProducts[item.type] || []).find(p => p.id === item.id);
                 if (!live) return;
@@ -7247,9 +7251,14 @@ function navigateShop(kind, value){
 
 <!-- ===== WARENKORB ===== -->
 <button id="cartOpenButton" class="cart-open-button" type="button" onclick="openCart()" aria-label="Warenkorb öffnen">Warenkorb <span id="cartCount" class="cart-count">0</span></button>
+<script src="/guest-shop.js"></script>
 <div id="cartBackdrop" class="cart-backdrop" onclick="closeCart()"></div>
 <aside id="cartDrawer" class="cart-drawer" aria-label="Warenkorb">
   <div class="cart-head"><h2>Warenkorb</h2><button class="cart-close" type="button" onclick="closeCart()" aria-label="Warenkorb schließen">×</button></div>
+  <p class="cart-note" style="padding:0 16px;">Ein Stück im Warenkorb ist noch nicht reserviert. Erst während des Bezahlvorgangs wird der Bestand gesichert. Nach Ablauf bleibt ein verfügbares Stück im Warenkorb.</p>
+  <button type="button" class="voucher-remove" data-dp-favourites-open style="margin:0 16px 8px;align-self:flex-start">♡ Merkliste</button>
+  <p id="cartRemovalNotice" class="cart-note" role="status" hidden></p>
+  <p id="cartOwnReservation" class="cart-note" hidden></p>
   <div id="cartItems" class="cart-items"></div>
   <div class="cart-footer">
     <div class="voucher-box">
@@ -7567,6 +7576,7 @@ function synchronizeCartWithLiveProducts(){
     });
   });
 
+  if(nextCart.length<dragemorCart.length) showCartRemovalNotice();
   dragemorCart=nextCart;
 
   try{
@@ -7584,8 +7594,10 @@ function synchronizeCartWithLiveProducts(){
   }
 }
 
+function showCartRemovalNotice(){const note=document.getElementById("cartRemovalNotice");if(note){note.hidden=false;note.textContent="Ein nicht mehr im Sortiment befindliches Stück wurde aus deinem Warenkorb entfernt.";}}
 function cartHasReservation(){ return dragemorCart.some(item => getLiveProduct(item)?.reserved); }
 function cartHasComingSoon(){ return dragemorCart.some(item => getLiveProduct(item)?.available === false); }
+setInterval(()=>{if(document.visibilityState==="visible" && !stripeCheckoutStarting && (document.getElementById("product-detail")?.classList.contains("active") && document.getElementById("collection-modal")?.classList.contains("active") || document.getElementById("cartDrawer")?.classList.contains("open"))) void refreshShopProductData(true);},30000);
 function cartHasPendingAvailability(){ return dragemorCart.some(item => getLiveProduct(item)?.available === null); }
 function renderCart(){
   const box=document.getElementById('cartItems'), count=document.getElementById('cartCount'), total=document.getElementById('cartTotal'), checkout=document.getElementById('cartCheckout');
@@ -7598,6 +7610,7 @@ function renderCart(){
   );
 
   if (dragemorCart.length !== vorher) {
+    showCartRemovalNotice();
     localStorage.setItem(
       "dragemorCart",
       JSON.stringify(dragemorCart)
@@ -7612,9 +7625,15 @@ function renderCart(){
     const row=document.createElement('div'); row.className='cart-item';
     const liveProduct=getLiveProduct(item); const comingSoon=liveProduct?.available === false;
     const reserved=liveProduct?.reserved;
+    const sold=liveProduct?.stockStatus==="sold";
     if(comingSoon) row.classList.add("coming-soon");
     row.innerHTML=`<img src="${item.image}" alt=""><div><h3>${liveProduct ? dragemorDisplayName(liveProduct) : item.name}</h3><p>${comingSoon ? "" : item.priceText}</p>${comingSoon ? '<span class="cart-item-coming">Kommt bald wieder ♡</span>' : reserved ? '<span class="cart-item-coming">Kurzzeitig reserviert</span>' : ''}</div><button class="cart-remove" type="button">Entfernen</button>`;
-    row.querySelector('button').onclick=()=>removeCartItem(item.id); box.appendChild(row);
+    const info=row.querySelector('div');
+    if(sold){const label=info.querySelector('.cart-item-coming');if(label)label.textContent='Dieses Einzelstück wurde verkauft und kann nicht mehr bestellt werden.';}
+    const own=currentPreparedStripeCheckout() && reserved;
+    if(reserved){const label=info.querySelector('.cart-item-coming');if(label){label.dataset.dpReservation=own?String(new Date(currentPreparedStripeCheckout().expiresAt).toISOString()):liveProduct.reservedUntil||'';label.dataset.dpOwn=String(!!own);}}
+    const remember=document.createElement('button');remember.type='button';remember.className='voucher-remove';remember.dataset.dpFavourite=item.id;remember.dataset.dpName=liveProduct?dragemorDisplayName(liveProduct):item.name;remember.textContent='♡ Stück merken';info.append(remember);
+    row.querySelector('.cart-remove').onclick=()=>removeCartItem(item.id); box.appendChild(row);
   });
   const hasComingSoon=cartHasComingSoon();
   const hasMissing=dragemorCart.some(item => !getLiveProduct(item) || deletedProductIds.has(item.id));
@@ -7624,6 +7643,8 @@ function renderCart(){
   total.textContent=sum.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
   renderVoucherSummary(sum);
   const prepared=currentPreparedStripeCheckout();
+  const ownNote=document.getElementById('cartOwnReservation');
+  if(ownNote){ownNote.hidden=!prepared;if(prepared){ownNote.dataset.dpReservation=String(new Date(prepared.expiresAt).toISOString());ownNote.dataset.dpOwn='true';}else{delete ownNote.dataset.dpReservation;ownNote.textContent='';}}
   const hasReservation=cartHasReservation();
   const cancelButton=document.getElementById('cancelStripeCheckout');
   cancelButton.hidden=!currentPreparedStripeCheckout(false)?.stockReservation;
@@ -7632,9 +7653,10 @@ function renderCart(){
       hasMissing || hasComingSoon || cartHasPendingAvailability() || (hasReservation && !prepared);
   if(!stripeCheckoutStarting) checkout.textContent=prepared ? 'Zahlung fortsetzen' : 'Zur Kasse – Karte & weitere Zahlarten';
   const status=document.getElementById("checkoutStatus");
-  if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>♡ Kommt bald wieder</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
+  if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>Stück nicht verfügbar</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
   if(window.refreshPayPalCheckout) window.refreshPayPalCheckout(checkout.disabled || hasReservation || !!prepared);
   updateExpressBuyButton();
+  window.DragemorGuest?.sync();window.DragemorGuest?.tick();
 }
 async function startStripeCheckout(){
   const checkout=document.getElementById('cartCheckout');
@@ -7798,11 +7820,17 @@ function prepareCartButton(product){
       }
     };
   }
+  let favourite=detail.querySelector("#productFavourite");
+  if(!favourite){favourite=document.createElement("button");favourite.id="productFavourite";favourite.type="button";favourite.className="product-share-button";favourite.textContent="♡ Stück merken";note.after(favourite);}
+  favourite.dataset.dpFavourite=product.id;favourite.dataset.dpName=dragemorDisplayName(product);
+  if(!detail.querySelector('#productFavouritesOpen')){const list=document.createElement('button');list.id='productFavouritesOpen';list.type='button';list.className='product-share-button';list.setAttribute('data-dp-favourites-open','');list.textContent='♡ Merkliste';favourite.after(list);}
+  window.DragemorGuest?.sync();
   const price=numericEuroPrice(product.price);
   const already=dragemorCart.some(x=>x.id===product.id);
+  delete note.dataset.dpReservation;
   if(product.available === null){ btn.disabled=true; btn.textContent='Verfügbarkeit wird geprüft …'; note.textContent='Der Bestand wird mit der Verwaltung abgeglichen.'; }
-  else if(product.available === false){ btn.disabled=true; btn.textContent='Kommt bald wieder ♡'; note.textContent='Ein ähnliches Stück kommt bald wieder.'; }
-  else if(product.reserved){ btn.disabled=true; btn.textContent='Kurzzeitig reserviert'; note.textContent='Dieses Einzelstück ist gerade in einem Bezahlvorgang.'; }
+  else if(product.available === false){ btn.disabled=true; btn.textContent=product.stockStatus==='sold'?'Verkauft':'Kommt bald wieder ♡'; note.textContent=product.stockStatus==='sold'?'Dieses Einzelstück wurde verkauft. Du kannst es dir weiterhin merken.':'Ein ähnliches Stück kommt bald wieder.'; }
+  else if(product.reserved){ btn.disabled=true; btn.textContent='Kurzzeitig reserviert'; note.dataset.dpReservation=product.reservedUntil || ''; note.textContent=window.DragemorGuest?.reservationText(product.reservedUntil) || 'Dieses Einzelstück ist gerade in einem Bezahlvorgang.'; }
   else if(price===null){ btn.disabled=true; btn.textContent='Variante / Preis noch auswählen'; note.textContent='Dieses Produkt hat noch keinen eindeutigen Einzelpreis und kann deshalb noch nicht in den Warenkorb gelegt werden.'; }
   else if(already){ btn.disabled=true; btn.textContent='Bereits im Warenkorb'; note.textContent='Dieses handgefertigte Einzelstück ist bereits für deinen Warenkorb vorgemerkt.'; }
   else { btn.disabled=false; btn.textContent='In den Warenkorb'; note.textContent='Einzelstück – daher maximal 1 Stück verfügbar.'; }
