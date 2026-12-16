@@ -5,6 +5,7 @@
   let memory = [];
   let temporary = false;
   function read() {
+    if(temporary) return memory;
     try {
       const data = JSON.parse(localStorage.getItem(key) || '[]');
       if (Array.isArray(data)) memory = data.filter(x => x && valid(x.id) && typeof x.name === 'string').slice(0,200);
@@ -75,6 +76,26 @@
   });
   window.addEventListener('storage',e=>{if(e.key===key)sync();});
   window.DragemorGuest={sync,reservationText,tick};
-  function init(){sync();tick();setInterval(tick,15000);}
+  let checking=false;
+  async function checkSeo(){
+    const label=document.getElementById('dp-seo-availability');
+    if(!label||document.visibilityState==='hidden'||checking)return;
+    checking=true;
+    try{
+      const response=await fetch('/api/products',{cache:'no-store'});if(!response.ok)return;
+      const data=await response.json();if(!Array.isArray(data.products))return;
+      const product=data.products.find(p=>p.product_id===label.dataset.dpProduct);
+      label.textContent=product?.status==='available'?(product.reserved?'Kurzzeitig reserviert':'Einzelstück verfügbar'):(product?.status==='sold'?'Dieses Einzelstück wurde verkauft':'Dieses Einzelstück ist derzeit nicht verfügbar');
+      let note=document.querySelector('[data-dp-reservation]');
+      if(product?.status==='available'&&product.reserved){
+        if(!note){note=document.createElement('p');note.className='shipping-info';label.after(note);}
+        note.dataset.dpReservation=product.reservedUntil||'';
+      }else if(note)note.remove();
+      const link=document.getElementById('dp-seo-shop-link');
+      if(link){link.href=product?.status==='available'?'/#'+encodeURIComponent(label.dataset.dpProduct):'/';link.textContent=product?.status==='available'?'Dieses Stück im Shop ansehen':'Weitere Keramik entdecken';}
+      tick();
+    }catch{}finally{checking=false;}
+  }
+  function init(){sync();tick();setInterval(tick,15000);if(document.getElementById('dp-seo-availability')){void checkSeo();setInterval(checkSeo,30000);window.addEventListener('focus',checkSeo);}}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
