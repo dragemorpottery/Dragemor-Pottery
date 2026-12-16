@@ -1,4 +1,4 @@
-/* Direct PayPal checkout. SDK loads only after the customer chooses PayPal. */
+/* Direct PayPal checkout with same-tab approval and verified return. */
 (() => {
   const endpoint = '/api/create-checkout-session?provider=paypal';
   const box = document.getElementById('paypalCheckout');
@@ -8,7 +8,11 @@
   const retry = document.getElementById('paypalRetry');
   const cancel = document.getElementById('paypalCancel');
   if (!box) return;
-  let configPromise, sdkPromise, rendered = false, busy = false, loading = false, enabled = false, pending = null, unavailable = true;
+  let configPromise, busy = false, loading = false, enabled = false, pending = null, unavailable = true;
+  const returnUrl = new URL(window.location.href);
+  const paypalReturn = returnUrl.searchParams.get('paypal');
+  const isReturn = paypalReturn === 'return' || paypalReturn === 'cancel';
+  let unmatchedReturn = false;
   const storageKey = 'dragemorPayPalPending';
   try { pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) {}
   if (pending && (!pending.orderId || !pending.token || !Array.isArray(pending.items))) pending = null;
@@ -25,7 +29,7 @@
     return data;
   }
   function refresh() {
-    choose.disabled = loading || busy || unavailable || !!pending;
+    choose.disabled = loading || busy || unavailable || !!pending || unmatchedReturn;
     retry.hidden = !pending;
     retry.disabled = busy;
     cancel.hidden = !pending; cancel.disabled = busy;
@@ -42,25 +46,14 @@
   function prepareConfig() {
     if (!configPromise) {
       configPromise = fetch(endpoint, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(cfg => {
-        enabled = !!(cfg.enabled && cfg.clientId); box.hidden = !enabled; refresh(); return cfg;
-      }).catch(() => { enabled = false; box.hidden = true; configPromise = null; refresh(); return null; });
+        enabled = !!(cfg.enabled && cfg.clientId); box.hidden = !enabled && !pending && !isReturn; refresh(); return cfg;
+      }).catch(() => { enabled = false; box.hidden = !pending && !isReturn; configPromise = null; refresh(); return null; });
     }
     return configPromise;
   }
   window.preparePayPalExpress = prepareConfig;
   window.isPayPalExpressAvailable = () => enabled;
-  window.isPayPalCheckoutBusy = () => loading || busy || !!pending;
-  function loadSdk(clientId) {
-    if (!sdkPromise) sdkPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(clientId) + '&currency=EUR&intent=capture&components=buttons&disable-funding=card,credit,paylater,venmo';
-      script.dataset.namespace = 'dragemorPayPal';
-      script.onload = () => resolve(window.dragemorPayPal);
-      script.onerror = () => { script.remove(); sdkPromise = null; reject(new Error('PayPal konnte nicht geladen werden. Bitte erneut versuchen.')); };
-      document.head.appendChild(script);
-    });
-    return sdkPromise;
-  }
+  window.isPayPalCheckoutBusy = () => loading || busy || !!pending || unmatchedReturn;
   function success() {
     const completed = pending;
     if (!completed) return;
@@ -105,53 +98,65 @@
   retry.addEventListener('click', () => check('capture'));
   cancel.addEventListener('click', () => check('cancel'));
   async function beginPayPalCheckout() {
-    if (loading || busy || unavailable || pending) return;
+    if (loading || busy || unavailable || pending || unmatchedReturn) return;
+    if (window.isStripeCheckoutActive?.()) { message('Ein Bezahlvorgang ist bereits offen.'); return; }
     loading = true; refresh();
-    message('PayPal wird geladen …');
+    message('PayPal wird geöffnet …');
+    let redirecting = false;
     try {
       const cfg = await prepareConfig();
       if (!cfg?.enabled) throw new Error('PayPal ist momentan nicht verfügbar.');
-      const sdk = await loadSdk(cfg.clientId);
-      if (!rendered) {
-        await sdk.Buttons({
-          fundingSource: sdk.FUNDING.PAYPAL,
-          style: { layout: 'vertical', color: 'gold', label: 'pay', shape: 'rect', height: 45 },
-          onClick: (_data, actions) => {
-            if (loading || busy || unavailable || pending || window.isStripeCheckoutActive?.()) return actions.reject();
-            return actions.resolve();
-          },
-          createOrder: async () => {
-            if (busy || unavailable || pending || window.isStripeCheckoutActive?.()) throw new Error('Ein Bezahlvorgang ist bereits offen.');
-            busy = true; refresh();
-            const items = dragemorCart.map(i => ({ id: i.id }));
-            const voucherCode = dragemorVoucher?.code || '';
-            try {
-              const result = await request({ action: 'create', items, voucherCode });
-              setPending({ ...result, items, voucherCode });
-              message('Prüfe bei PayPal bitte Artikel, Lieferadresse und Gesamtbetrag einschließlich Versand.');
-              return result.orderId;
-            } finally { busy = false; refresh(); }
-          },
-          onApprove: data => {
-            if (!pending || data.orderID !== pending.orderId) throw new Error('Die PayPal-Bestellung passt nicht zur Zahlungssitzung.');
-            return check('capture');
-          },
-          onCancel: () => check('cancel'),
-          onError: () => {
-            message(pending ? 'PayPal konnte noch nicht bestätigt werden. Bitte „Zahlung fortsetzen / Status prüfen“ wählen.' : 'PayPal konnte nicht geöffnet werden. Bitte erneut versuchen.');
-            busy = false; refresh();
-          }
-        }).render(buttons);
-        rendered = true;
-      }
-      choose.hidden = true;
-      message('Mit PayPal bezahlen. Versand innerhalb Deutschlands: 6,99 €.');
-    } catch (e) { message(e.message); }
-    finally { loading = false; refresh(); }
+      if (unavailable || pending || window.isStripeCheckoutActive?.()) throw new Error('Ein Bezahlvorgang ist bereits offen oder der Warenkorb hat sich geändert.');
+      const probe = storageKey + 'Probe';
+      sessionStorage.setItem(probe, '1');
+      if (sessionStorage.getItem(probe) !== '1') throw new Error('Der Browser konnte die Zahlungssitzung nicht speichern.');
+      sessionStorage.removeItem(probe);
+      const items = dragemorCart.map(i => ({ id: i.id }));
+      const voucherCode = dragemorVoucher?.code || '';
+      const result = await request({ action: 'create', items, voucherCode });
+      if (!result.orderId || !result.token) throw new Error('PayPal hat keine gültige Zahlungssitzung geliefert.');
+      setPending({ orderId: result.orderId, token: result.token, items, voucherCode });
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      if (saved?.orderId !== pending.orderId || saved?.token !== pending.token) throw new Error('Der Browser konnte die Zahlungssitzung nicht speichern. Bitte den offenen Vorgang abbrechen.');
+      const approvalUrl = new URL(result.approvalUrl);
+      if (!['https://www.paypal.com', 'https://www.sandbox.paypal.com'].includes(approvalUrl.origin) ||
+          approvalUrl.username || approvalUrl.password) throw new Error('PayPal hat keinen gültigen Zahlungslink geliefert.');
+      if (window.isStripeCheckoutActive?.()) throw new Error('Ein anderer Bezahlvorgang ist offen. Bitte zuerst die PayPal-Zahlung abbrechen.');
+      window.location.assign(approvalUrl.href);
+      redirecting = true;
+    } catch (e) { message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
+    finally { if (!redirecting) { loading = false; refresh(); } }
   }
   choose.addEventListener('click', beginPayPalCheckout);
   window.beginPayPalCheckout = beginPayPalCheckout;
   if (document.getElementById('productPayPalButton')?.id === 'productPayPalButton') void prepareConfig();
   if (pending) message('Eine PayPal-Zahlung ist noch offen. Bitte zuerst den Status prüfen.');
   refresh();
+  if (isReturn) {
+    const orderId = returnUrl.searchParams.get('token');
+    if (pending && orderId === pending.orderId) {
+      for (const key of ['paypal', 'token', 'PayerID']) returnUrl.searchParams.delete(key);
+      window.history.replaceState(window.history.state, '', returnUrl.href);
+      openCart();
+      box.hidden = false;
+      void check(paypalReturn === 'return' ? 'capture' : 'cancel');
+    } else {
+      unmatchedReturn = true;
+      openCart();
+      box.hidden = false;
+      message('Die PayPal-Rückkehr konnte keiner Zahlung in diesem Tab zugeordnet werden. Bitte kehre zum ursprünglichen Shop-Tab zurück und prüfe deine PayPal-Aktivitäten, bevor du erneut bezahlst.');
+      refresh();
+    }
+  }
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    try {
+      const restored = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      pending = restored?.orderId && restored?.token && Array.isArray(restored.items) ? restored : null;
+    } catch (_) { /* Keep in-memory recovery state if storage is unavailable. */ }
+    busy = false; loading = false;
+    if (!unmatchedReturn) message(pending ? 'Eine PayPal-Zahlung ist noch offen. Bitte zuerst den Status prüfen.' : '');
+    if (pending) { openCart(); box.hidden = false; }
+    refresh();
+  });
 })();
