@@ -1,3 +1,4 @@
+import { serveReviews } from '../lib/reviews.js';
 const FROM = "Dragemor Pottery <kontakt@dragemor-pottery.de>";
 const OWNER_EMAIL = "afspring23@gmail.com";
 
@@ -31,6 +32,7 @@ async function sendEmail(payload) {
 }
 
 export default async function handler(req, res) {
+  if (req.query?.reviews === "1" || String(req.body?.type || "").startsWith("reviews-")) return serveReviews(req, res);
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Methode nicht erlaubt" });
   }
