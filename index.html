@@ -6829,8 +6829,24 @@ if (initialHash.startsWith("#shop-")) document.getElementById("shop-category-hom
       history.replaceState(history.state, '', current.href);
     }
     const loaded = catalogSyncSucceeded || await refreshShopProductData();
+    let purchaseIntent=null;
+    try {
+      const raw=sessionStorage.getItem('dragemorSeoPurchaseIntent');
+      sessionStorage.removeItem('dragemorSeoPurchaseIntent');
+      const intent=JSON.parse(raw||'null');
+      if(validProductParam&&intent?.id===productId&&['cart','stripe','paypal'].includes(intent.action)&&Date.now()-intent.createdAt>=0&&Date.now()-intent.createdAt<120000)purchaseIntent=intent;
+    } catch {}
     if (loaded) {
       await openProductById(productId);
+      if(purchaseIntent&&document.getElementById('product-detail')?.dataset.productId===productId){
+        if(purchaseIntent.action==='cart') addCurrentProductToCart();
+        else if(purchaseIntent.action==='stripe') await buyCurrentProductNow();
+        else if(purchaseIntent.action==='paypal'){
+          await window.preparePayPalExpress?.();
+          if(window.isPayPalExpressAvailable?.()) await buyCurrentProductWithPayPal();
+          else openCart();
+        }
+      }
     } else {
       console.warn("Produktlink konnte nicht geladen werden:", productId);
     }
