@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../paypal-checkout.js',import.meta.url),'utf8');
 const pendingOrder={orderId:'PAYPALORDER123',token:'a'.repeat(64),items:[{id:'tasse-1'}],voucherCode:'DRG-TEST-15'};
 const approvalUrl='https://www.paypal.com/checkoutnow?token=PAYPALORDER123';
-function harness({enabled=true,pending=null,result='paid',search='',stripe=false,failStorage=false,link=approvalUrl}={}) {
+function harness({enabled=true,pending=null,result='paid',search='',stripe=false,failStorage=false,link=approvalUrl,newTab=false,blocked=false}={}) {
   const nodes=new Map(),requests=[],events={};let redirect,cleanedUrl,cartOpens=0;
   function node(id) {if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,textContent:'',style:{setProperty(k,v){this[k]=v;}},classList:{contains:()=>true,add(){}},setAttribute(){},addEventListener(k,v){this[k]=v;}});return nodes.get(id);}
   const saved=new Map(pending?[['dragemorPayPalPending',JSON.stringify(pending)]]:[]);
@@ -19,8 +19,13 @@ function harness({enabled=true,pending=null,result='paid',search='',stripe=false
     document:{getElementById:node,body:{style:{}}},
     fetch:async(_url,opts)=>{if(!opts?.method)return{ok:true,json:async()=>({enabled,clientId:'public-client'})};
       const body=JSON.parse(opts.body);requests.push(body);return{ok:true,json:async()=>body.action==='create'?{orderId:'PAYPALORDER123',token:'a'.repeat(64),approvalUrl:link}:{status:result}};}};
+  const childSaved=new Map();
+  const child={closed:false,opener:context,document:{title:'',body:{}},
+    sessionStorage:{setItem:(k,v)=>childSaved.set(k,v),getItem:k=>childSaved.get(k)},
+    location:{replace(url){redirect=url;}},close(){this.closed=true;}};
+  if(newTab)context.open=()=>blocked?null:child;
   context.window=context;vm.createContext(context);vm.runInContext(source,context);
-  return{context,node,requests,saved,events,get redirect(){return redirect},get cleanedUrl(){return cleanedUrl},get cartOpens(){return cartOpens},async open(){context.refreshPayPalCheckout(false);await new Promise(r=>setImmediate(r));}};
+  return{context,node,requests,saved,events,child,childSaved,get redirect(){return redirect},get cleanedUrl(){return cleanedUrl},get cartOpens(){return cartOpens},async open(){context.refreshPayPalCheckout(false);await new Promise(r=>setImmediate(r));}};
 }
 test('disabled config hides PayPal; one click creates and persists only one order before redirect',async()=>{
   const off=harness({enabled:false});await off.open();assert.equal(off.node('paypalCheckout').hidden,true);
@@ -75,4 +80,27 @@ test('browser back from cached redirect restores recovery controls',async()=>{
   h.events.pageshow({persisted:true});
   assert.equal(h.node('paypalRetry').hidden,false);assert.equal(h.node('paypalRetry').disabled,false);
   await h.node('paypalRetry').click();assert.equal(h.requests[1].action,'capture');
+});
+
+test('new PayPal tab keeps original shop active and permits explicit cancellation',async()=>{
+  const h=harness({newTab:true,result:'cancelled'});await h.open();
+  await h.context.beginPayPalCheckout();
+  assert.equal(h.redirect,approvalUrl);assert.equal(h.child.opener,null);
+  assert.equal(JSON.parse(h.childSaved.get('dragemorPayPalPending')).token,pendingOrder.token);
+  assert.equal(h.node('paypalCancel').hidden,false);assert.equal(h.node('paypalCancel').disabled,false);
+  h.child.closed=true;h.events.focus();
+  assert.match(h.node('paypalStatus').textContent,/geschlossen/);
+  await h.node('paypalCancel').click();assert.equal(h.requests.at(-1).action,'cancel');
+  assert.equal(h.context.dragemorCart.length,2);assert.equal(h.saved.has('dragemorPayPalPending'),false);
+});
+test('blocked new tab never navigates the original shop away',async()=>{
+  const h=harness({newTab:true,blocked:true});await h.open();await h.context.beginPayPalCheckout();
+  assert.equal(h.redirect,undefined);assert.equal(h.node('paypalCancel').hidden,false);
+  assert.match(h.node('paypalStatus').textContent,/blockiert/);
+});
+test('other tab result is verified via server without a second capture',async()=>{
+  const h=harness({newTab:true});await h.open();await h.context.beginPayPalCheckout();
+  h.events.storage({key:'dragemorPayPalResult',newValue:JSON.stringify({orderId:pendingOrder.orderId})});
+  await new Promise(r=>setImmediate(r));assert.equal(h.requests.at(-1).action,'status');
+  assert.equal(h.saved.has('dragemorPayPalPending'),false);
 });
