@@ -39,3 +39,21 @@ test('pending payment survives reload and preserves the cart; cancellation is co
   const c=harness({pending,result:'cancelled'});await c.open();await c.node('paypalCancel').click();
   assert.equal(c.requests[0].action,'cancel');assert.equal(c.context.dragemorCart.length,2);assert.equal(c.saved.has('dragemorPayPalPending'),false);
 });
+
+test('product shortcut prepares only the first-party configuration before explicit PayPal selection',async()=>{
+  const h=harness();
+  await h.context.preparePayPalExpress();
+  assert.equal(h.context.isPayPalExpressAvailable(),true);
+  assert.equal(h.sdkLoads,0);
+  await h.open();
+  await h.context.beginPayPalCheckout();
+  assert.equal(h.sdkLoads,1);
+  assert.ok(h.options);
+  assert.equal(h.requests.length,0);
+});
+test('PayPal cannot create an order while Stripe checkout is active',async()=>{
+  const h=harness();await h.open();await h.context.beginPayPalCheckout();
+  h.context.isStripeCheckoutActive=()=>true;
+  await assert.rejects(h.options.createOrder(),/Bezahlvorgang/);
+  assert.equal(h.requests.length,0);
+});
