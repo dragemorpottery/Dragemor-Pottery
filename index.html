@@ -7597,7 +7597,7 @@ function synchronizeCartWithLiveProducts(){
 function showCartRemovalNotice(){const note=document.getElementById("cartRemovalNotice");if(note){note.hidden=false;note.textContent="Ein nicht mehr im Sortiment befindliches Stück wurde aus deinem Warenkorb entfernt.";}}
 function cartHasReservation(){ return dragemorCart.some(item => getLiveProduct(item)?.reserved); }
 function cartHasComingSoon(){ return dragemorCart.some(item => getLiveProduct(item)?.available === false); }
-setInterval(()=>{if(document.visibilityState==="visible" && (document.getElementById("collection-modal")?.classList.contains("active") || document.getElementById("cartDrawer")?.classList.contains("open")) && (document.querySelector("[data-dp-reservation]") || currentPreparedStripeCheckout(false))) void refreshShopProductData(true);},30000);
+setInterval(()=>{if(document.visibilityState==="visible" && !stripeCheckoutStarting && (document.getElementById("product-detail")?.classList.contains("active") && document.getElementById("collection-modal")?.classList.contains("active") || document.getElementById("cartDrawer")?.classList.contains("open"))) void refreshShopProductData(true);},30000);
 function cartHasPendingAvailability(){ return dragemorCart.some(item => getLiveProduct(item)?.available === null); }
 function renderCart(){
   const box=document.getElementById('cartItems'), count=document.getElementById('cartCount'), total=document.getElementById('cartTotal'), checkout=document.getElementById('cartCheckout');
