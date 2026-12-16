@@ -65,7 +65,7 @@ function verifyStripeSignature(payload, signatureHeader, secret) {
 async function getStripeLineItems(sessionId, livemode = true) {
   const stripeSecretKey = livemode
     ? process.env.STRIPE_SECRET_KEY
-    : (process.env.STRIPE_TEST_SECRET_KEY || process.env.STRIPE_SECRET_KEY);
+    : process.env.STRIPE_TEST_SECRET_KEY;
 
   if (!stripeSecretKey) {
     throw new Error(
@@ -240,9 +240,15 @@ async function processPaidCheckoutSession(session) {
 
   const invoiceNumber = await createInvoice(session, lineItems);
 
-  await sendInternalOrderEmail(session, lineItems);
-  await sendCustomerOrderEmail(session, lineItems);
-  await sendInvoiceEmail(session, lineItems, invoiceNumber);
+  if (session.livemode === false) {
+    // Test checkout uses its isolated database, never the real customer mailing flow.
+    const {createInvoicePdf}=await import('../lib/order-fulfillment.js');
+    await createInvoicePdf({...session,sandbox:true},lineItems,invoiceNumber);
+  } else {
+    await sendInternalOrderEmail(session, lineItems);
+    await sendCustomerOrderEmail(session, lineItems);
+    await sendInvoiceEmail(session, lineItems, invoiceNumber);
+  }
 }
 
 export default async function handler(req, res) {
@@ -253,7 +259,9 @@ export default async function handler(req, res) {
     });
   }
 
-  if (!process.env.STRIPE_WEBHOOK_SECRET) {
+  const preview=process.env.VERCEL_ENV==='preview';
+  const secret=preview?process.env.STRIPE_TEST_WEBHOOK_SECRET:process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) {
     return res.status(500).json({
       error:
         'Webhook ist noch nicht vollständig eingerichtet.',
@@ -276,7 +284,7 @@ export default async function handler(req, res) {
     const valid = verifyStripeSignature(
       rawBody,
       signature,
-      process.env.STRIPE_WEBHOOK_SECRET
+      secret
     );
 
     if (!valid) {
@@ -291,6 +299,7 @@ export default async function handler(req, res) {
 
     const event =
       JSON.parse(rawBody.toString('utf8'));
+    if (event.livemode !== !preview) return res.status(400).json({error:'Stripe-Zahlungsmodus stimmt nicht überein.'});
 
     if (
       event.type === 'checkout.session.expired' ||

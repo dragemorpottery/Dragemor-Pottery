@@ -143,6 +143,23 @@ async function createStripeCoupon(stripeSecretKey, voucher) {
 
 export default async function handler(req, res) {
   if (req.query?.provider === 'paypal') return paypalCheckout(req, res);
+  // Temporary preview-only diagnostic, returns only booleans.
+  if (req.method === "GET" && process.env.VERCEL_ENV === "preview" && req.query?.stripe_check === "1") {
+    res.setHeader("Cache-Control", "private, no-store");
+    const key = process.env.STRIPE_TEST_SECRET_KEY || "";
+    const testKey = /^(sk|rk)_test_/.test(key);
+    let stripeReachable = false, testMode = false;
+    if (testKey) {
+      try {
+        const response = await fetch("https://api.stripe.com/v1/balance", {headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(8000)});
+        if (response.ok) {const result=await response.json();stripeReachable=true;testMode=result.livemode===false;}
+      } catch {}
+    }
+    return res.status(200).json({testKey,stripeReachable,testMode,testWebhookConfigured:!!process.env.STRIPE_TEST_WEBHOOK_SECRET});
+  }
+  if (process.env.VERCEL_ENV === "preview" && !/^(sk|rk)_test_/.test(process.env.STRIPE_TEST_SECRET_KEY || "")) {
+    return res.status(503).json({error:"Stripe-Testmodus ist nicht sicher eingerichtet."});
+  }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Methode nicht erlaubt." });
   }
