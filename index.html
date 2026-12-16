@@ -5605,6 +5605,7 @@ section,
                 Für Funktionen wie Anmeldung, Sitzung und Warenkorb können technisch notwendige Cookies oder
                 vergleichbare Speichertechniken im Browser eingesetzt werden. Sie dienen ausschließlich dazu,
                 die von dir gewünschten Funktionen der Website bereitzustellen und die Sitzung sicher zu führen.
+                Wenn du ein Stück aktiv merkst, speichert die Merkliste seine Produktkennung und Bezeichnung lokal in deinem Browser. Die Liste wird nicht mit deinem Kundenkonto synchronisiert. Du kannst die Einträge in der Merkliste oder durch Löschen der Website-Daten entfernen.
             </p>
 
             <h3>8. Instagram</h3>
@@ -7575,6 +7576,7 @@ function synchronizeCartWithLiveProducts(){
     });
   });
 
+  if(nextCart.length<dragemorCart.length) showCartRemovalNotice();
   dragemorCart=nextCart;
 
   try{
@@ -7651,7 +7653,7 @@ function renderCart(){
       hasMissing || hasComingSoon || cartHasPendingAvailability() || (hasReservation && !prepared);
   if(!stripeCheckoutStarting) checkout.textContent=prepared ? 'Zahlung fortsetzen' : 'Zur Kasse – Karte & weitere Zahlarten';
   const status=document.getElementById("checkoutStatus");
-  if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>♡ Kommt bald wieder</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
+  if(status && !stripeCheckoutStarting) status.innerHTML=hasMissing ? 'Ein Produkt wurde entfernt. Bitte lösche es aus deinem Warenkorb.' : hasComingSoon ? '<span class="cart-warning"><strong>Stück nicht verfügbar</strong>Ein Stück in deinem Warenkorb ist momentan nicht verfügbar.<br>Bitte entferne es, um mit deiner Bestellung fortzufahren.</span>' : cartHasPendingAvailability() ? 'Die Verfügbarkeit wird geprüft. Bitte einen Moment warten.' : hasReservation && !prepared ? 'Ein Artikel ist gerade kurzzeitig reserviert. Prüfe die Verfügbarkeit später erneut.' : 'Sichere Bezahlung.';
   if(window.refreshPayPalCheckout) window.refreshPayPalCheckout(checkout.disabled || hasReservation || !!prepared);
   updateExpressBuyButton();
   window.DragemorGuest?.sync();window.DragemorGuest?.tick();
