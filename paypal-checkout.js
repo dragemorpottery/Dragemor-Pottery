@@ -1,4 +1,4 @@
-/* Direct PayPal checkout with a separate approval tab and verified return. */
+/* Direct PayPal checkout in the same tab, with server-verified return. */
 (() => {
   const endpoint = '/api/create-checkout-session?provider=paypal';
   const box = document.getElementById('paypalCheckout');
@@ -15,7 +15,6 @@
   let unmatchedReturn = false;
   const storageKey = 'dragemorPayPalPending';
   const resultKey = 'dragemorPayPalResult';
-  let approvalTab = null;
   try { pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) {}
   if (pending && (!pending.orderId || !pending.token || !Array.isArray(pending.items))) pending = null;
 
@@ -27,10 +26,6 @@
   function notifyOtherTab(orderId) {
     // The other tab independently verifies the status using its own capability.
     try { localStorage.setItem(resultKey, JSON.stringify({orderId, at: Date.now()})); } catch (_) {}
-  }
-  function closeApprovalTab() {
-    try { if (approvalTab && !approvalTab.closed) approvalTab.close(); } catch (_) {}
-    approvalTab = null;
   }
   async function request(body) {
     const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -44,10 +39,6 @@
       if (['https://www.paypal.com', 'https://www.sandbox.paypal.com'].includes(url.origin) && !url.username && !url.password) return url.href;
     } catch (_) {}
     return null;
-  }
-  function offerSameTab(approvalUrl) {
-    setPending({ ...pending, fallbackApprovalUrl: approvalUrl });
-    message('Dein Browser hat den neuen Tab nicht geöffnet. Wähle „Weiter zu PayPal“, um die Zahlung ohne Pop-up fortzusetzen. Deine Artikel bleiben bei einem Abbruch im Warenkorb.');
   }
   function refresh() {
     choose.disabled = loading || busy || unavailable || !!pending || unmatchedReturn;
@@ -113,12 +104,12 @@
       const orderId = pending.orderId;
       const result = await request({ action, orderId, token: pending.token });
       if (result.status === 'paid') {
-        success(); closeApprovalTab(); notifyOtherTab(orderId);
+        success(); notifyOtherTab(orderId);
       } else if (result.status === 'cancelled') {
-        setPending(null); closeApprovalTab(); notifyOtherTab(orderId);
+        setPending(null); notifyOtherTab(orderId);
         message('PayPal-Zahlung abgebrochen. Deine Artikel bleiben im Warenkorb.');
       } else if (result.status === 'denied') {
-        setPending(null); closeApprovalTab(); notifyOtherTab(orderId);
+        setPending(null); notifyOtherTab(orderId);
         message('PayPal hat die Zahlung abgelehnt. Bitte wähle eine andere Zahlungsart oder versuche es erneut.');
       } else {
         message('Deine Zahlung ist noch nicht bestätigt. Bitte prüfe den Status hier erneut, bevor du eine neue Zahlung startest.');
@@ -143,18 +134,6 @@
     loading = true; refresh();
     message('PayPal wird geöffnet …');
     let redirecting = false;
-    // Open synchronously during the click, not after the asynchronous order creation.
-    // Keep the original cart reachable even if the mobile PayPal tab is closed.
-    try {
-      if (typeof window.open === 'function') {
-        approvalTab = window.open('about:blank', '_blank');
-        if (approvalTab) {
-          approvalTab.opener = null;
-          approvalTab.document.title = 'PayPal wird geöffnet – Dragemor Pottery';
-          approvalTab.document.body.textContent = 'PayPal wird geöffnet …';
-        }
-      }
-    } catch (_) { closeApprovalTab(); }
     try {
       const cfg = await prepareConfig();
       if (!cfg?.enabled) throw new Error('PayPal ist momentan nicht verfügbar.');
@@ -173,26 +152,9 @@
       const approvalUrl = validApprovalUrl(result.approvalUrl);
       if (!approvalUrl) throw new Error('PayPal hat keinen gültigen Zahlungslink geliefert.');
       if (window.isStripeCheckoutActive?.()) throw new Error('Ein anderer Bezahlvorgang ist offen. Bitte zuerst die PayPal-Zahlung abbrechen.');
-      if (approvalTab && !approvalTab.closed) {
-        try {
-          // about:blank inherits this origin. Seed the child tab before leaving it.
-          approvalTab.sessionStorage.setItem(storageKey, JSON.stringify(pending));
-          const copied = JSON.parse(approvalTab.sessionStorage.getItem(storageKey) || 'null');
-          if (copied?.orderId !== pending.orderId || copied?.token !== pending.token) throw new Error('Zahlungssitzung konnte nicht übertragen werden.');
-          approvalTab.location.replace(approvalUrl);
-          message('PayPal ist in einem neuen Tab geöffnet. Du kannst die Zahlung hier abbrechen oder den Status prüfen.');
-        } catch (_) {
-          closeApprovalTab();
-          offerSameTab(approvalUrl);
-        }
-      } else if (typeof window.open === 'function') {
-        // Keep the cart reachable; a direct click can continue this same order without a popup.
-        offerSameTab(approvalUrl);
-      } else {
-        window.location.assign(approvalUrl);
-        redirecting = true;
-      }
-    } catch (e) { closeApprovalTab(); message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
+      window.location.assign(approvalUrl);
+      redirecting = true;
+    } catch (e) { message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
     finally { if (!redirecting) { loading = false; refresh(); } }
   }
   choose.addEventListener('click', beginPayPalCheckout);
@@ -215,7 +177,7 @@
       unmatchedReturn = true;
       openCart();
       box.hidden = false;
-      message('Die PayPal-Rückkehr konnte keiner Zahlung in diesem Tab zugeordnet werden. Bitte kehre zum ursprünglichen Shop-Tab zurück und prüfe deine PayPal-Aktivitäten, bevor du erneut bezahlst.');
+      message('Die PayPal-Rückkehr konnte keiner Zahlung in diesem Tab zugeordnet werden. Bitte prüfe deine PayPal-Aktivitäten oder kehre zum ursprünglichen Shop-Tab zurück, bevor du erneut bezahlst.');
       refresh();
     }
   }
@@ -228,7 +190,6 @@
   window.addEventListener('focus', () => {
     if (!pending || busy || loading || isReturn) return;
     openCart(); box.hidden = false;
-    if (approvalTab?.closed) message('Der PayPal-Tab wurde geschlossen. Du kannst den Zahlungsstatus prüfen oder den Vorgang abbrechen.');
     refresh();
   });
   window.addEventListener('pageshow', event => {
