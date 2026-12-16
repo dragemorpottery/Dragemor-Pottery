@@ -15,10 +15,12 @@
   ],
   "functions": {
     "api/create-checkout-session.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "bilder/logo.png"
     },
     "api/stripe-webhook.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "bilder/logo.png"
     }
   }
 }
