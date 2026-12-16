@@ -38,10 +38,22 @@
     if (!response.ok) throw new Error(data.error || 'PayPal konnte noch nicht bestätigt werden.');
     return data;
   }
+  function validApprovalUrl(raw) {
+    try {
+      const url = new URL(raw);
+      if (['https://www.paypal.com', 'https://www.sandbox.paypal.com'].includes(url.origin) && !url.username && !url.password) return url.href;
+    } catch (_) {}
+    return null;
+  }
+  function offerSameTab(approvalUrl) {
+    setPending({ ...pending, fallbackApprovalUrl: approvalUrl });
+    message('Dein Browser hat den neuen Tab nicht geöffnet. Wähle „Weiter zu PayPal“, um die Zahlung ohne Pop-up fortzusetzen. Deine Artikel bleiben bei einem Abbruch im Warenkorb.');
+  }
   function refresh() {
     choose.disabled = loading || busy || unavailable || !!pending || unmatchedReturn;
     retry.hidden = !pending;
     retry.disabled = busy;
+    retry.textContent = pending?.fallbackApprovalUrl ? 'Weiter zu PayPal (ohne Pop-up)' : 'Zahlung fortsetzen / Status prüfen';
     cancel.hidden = !pending; cancel.disabled = busy;
     buttons.style.pointerEvents = busy || unavailable || pending ? 'none' : '';
     buttons.style.opacity = busy || unavailable || pending ? '.5' : '';
@@ -114,7 +126,16 @@
     } catch (e) { message(e.message); }
     finally { busy = false; refresh(); }
   }
-  retry.addEventListener('click', () => check('capture'));
+  retry.addEventListener('click', () => {
+    if (!pending?.fallbackApprovalUrl) return check('capture');
+    if (busy || loading || window.isStripeCheckoutActive?.()) return;
+    const url = validApprovalUrl(pending.fallbackApprovalUrl);
+    if (!url) { message('Ungültiger Zahlungslink. Bitte brich den Vorgang ab.'); return; }
+    const { fallbackApprovalUrl, ...activeOrder } = pending;
+    setPending(activeOrder);
+    refresh();
+    window.location.assign(url);
+  });
   cancel.addEventListener('click', () => check('cancel'));
   async function beginPayPalCheckout() {
     if (loading || busy || unavailable || pending || unmatchedReturn) return;
@@ -149,9 +170,8 @@
       setPending({ orderId: result.orderId, token: result.token, items, voucherCode });
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
       if (saved?.orderId !== pending.orderId || saved?.token !== pending.token) throw new Error('Der Browser konnte die Zahlungssitzung nicht speichern. Bitte den offenen Vorgang abbrechen.');
-      const approvalUrl = new URL(result.approvalUrl);
-      if (!['https://www.paypal.com', 'https://www.sandbox.paypal.com'].includes(approvalUrl.origin) ||
-          approvalUrl.username || approvalUrl.password) throw new Error('PayPal hat keinen gültigen Zahlungslink geliefert.');
+      const approvalUrl = validApprovalUrl(result.approvalUrl);
+      if (!approvalUrl) throw new Error('PayPal hat keinen gültigen Zahlungslink geliefert.');
       if (window.isStripeCheckoutActive?.()) throw new Error('Ein anderer Bezahlvorgang ist offen. Bitte zuerst die PayPal-Zahlung abbrechen.');
       if (approvalTab && !approvalTab.closed) {
         try {
@@ -159,17 +179,17 @@
           approvalTab.sessionStorage.setItem(storageKey, JSON.stringify(pending));
           const copied = JSON.parse(approvalTab.sessionStorage.getItem(storageKey) || 'null');
           if (copied?.orderId !== pending.orderId || copied?.token !== pending.token) throw new Error('Zahlungssitzung konnte nicht übertragen werden.');
-          approvalTab.location.replace(approvalUrl.href);
+          approvalTab.location.replace(approvalUrl);
           message('PayPal ist in einem neuen Tab geöffnet. Du kannst die Zahlung hier abbrechen oder den Status prüfen.');
         } catch (_) {
           closeApprovalTab();
-          message('PayPal konnte nicht in einem neuen Tab geöffnet werden. Bitte brich den offenen Vorgang hier ab und versuche es erneut.');
+          offerSameTab(approvalUrl);
         }
       } else if (typeof window.open === 'function') {
-        // Do not navigate away from the only shop tab if the browser blocks/closes the new one.
-        message('Der PayPal-Tab wurde blockiert oder geschlossen. Bitte brich den Vorgang hier ab und erlaube neue Tabs für den Shop.');
+        // Keep the cart reachable; a direct click can continue this same order without a popup.
+        offerSameTab(approvalUrl);
       } else {
-        window.location.assign(approvalUrl.href);
+        window.location.assign(approvalUrl);
         redirecting = true;
       }
     } catch (e) { closeApprovalTab(); message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
@@ -179,7 +199,7 @@
   window.beginPayPalCheckout = beginPayPalCheckout;
   if (document.getElementById('productPayPalButton')?.id === 'productPayPalButton') void prepareConfig();
   if (pending) {
-    message('Eine PayPal-Zahlung ist noch offen. Du kannst sie prüfen oder abbrechen.');
+    message(pending.fallbackApprovalUrl ? 'Deine PayPal-Zahlung ist vorbereitet. Du kannst ohne Pop-up fortfahren oder sie abbrechen.' : 'Eine PayPal-Zahlung ist noch offen. Du kannst sie prüfen oder abbrechen.');
     if (!isReturn) { openCart(); box.hidden = false; }
   }
   refresh();
