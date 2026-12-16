@@ -3666,7 +3666,11 @@ nav a:hover {
   transform:translateX(-50%);border:1.6px solid currentColor;border-bottom:0;
   border-radius:15px 15px 0 0;
 }
-.dp-cart-icon{font-size:24px;line-height:1}
+.dp-header .dp-cart{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 34px;visibility:visible!important;opacity:1!important;overflow:visible!important}
+.dp-cart-icon{display:block;width:25px;height:25px;flex-shrink:0}
+.dp-header .dp-cart-number{display:block!important;visibility:visible!important;opacity:1!important}
+.dp-header .dp-cart:focus-visible{outline:2px solid #d3b77e;outline-offset:3px;border-radius:4px}
+@media(max-width:420px){.dp-header .dp-header-inner{grid-template-columns:44px minmax(0,1fr) 82px;gap:8px}.dp-header .dp-wordmark{min-width:0;font-size:clamp(1.05rem,5.5vw,1.5rem);letter-spacing:.06em;white-space:nowrap}.dp-header .dp-header-actions{gap:10px}}
 .dp-cart-number{
   position:absolute;right:-7px;top:1px;width:18px;height:18px;line-height:18px;
   border-radius:50%;background:#d3b77e;color:#35402f;font-size:11px;text-align:center;
@@ -4945,7 +4949,7 @@ section,
 
 
       <button type="button" class="dp-cart" onclick="openCart()" aria-label="Warenkorb öffnen">
-        <span class="dp-cart-icon" aria-hidden="true">♡</span>
+        <svg class="dp-cart-icon" aria-hidden="true" focusable="false" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l1.2 14H3.8L5 7Z"/><path d="M8.5 9V5.5a3.5 3.5 0 0 1 7 0V9"/></svg>
         <span class="dp-cart-number">0</span>
       </button>
       <span
@@ -8494,7 +8498,11 @@ function toggleCustomerAccount() {
   function syncHeaderCart(){
     var source=document.querySelector('.cart-count');
     var target=document.querySelector('.dp-cart-number');
-    if(source && target) target.textContent=(source.textContent||'0').trim();
+    if(source && target){
+      var count=(source.textContent||'0').trim()||'0';
+      target.textContent=count;
+      target.closest('button')?.setAttribute('aria-label','Warenkorb öffnen ('+count+' Artikel)');
+    }
   }
   document.addEventListener('DOMContentLoaded',function(){
     syncHeaderCart();
