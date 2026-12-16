@@ -3666,7 +3666,11 @@ nav a:hover {
   transform:translateX(-50%);border:1.6px solid currentColor;border-bottom:0;
   border-radius:15px 15px 0 0;
 }
-.dp-cart-icon{font-size:24px;line-height:1}
+.dp-header .dp-cart{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 34px;visibility:visible!important;opacity:1!important;overflow:visible!important}
+.dp-cart-icon{display:block;width:25px;height:25px;flex-shrink:0}
+.dp-header .dp-cart-number{display:block!important;visibility:visible!important;opacity:1!important}
+.dp-header .dp-cart:focus-visible{outline:2px solid #d3b77e;outline-offset:3px;border-radius:4px}
+@media(max-width:420px){.dp-header .dp-header-inner{grid-template-columns:44px minmax(0,1fr) 82px;gap:8px}.dp-header .dp-wordmark{min-width:0;font-size:clamp(1.05rem,5.5vw,1.5rem);letter-spacing:.06em;white-space:nowrap}.dp-header .dp-header-actions{gap:10px}}
 .dp-cart-number{
   position:absolute;right:-7px;top:1px;width:18px;height:18px;line-height:18px;
   border-radius:50%;background:#d3b77e;color:#35402f;font-size:11px;text-align:center;
@@ -3675,6 +3679,9 @@ nav a:hover {
 
 /* Hide legacy floating cart button; new header button calls the same cart function. */
 body > .cart-open-button{display:none !important}
+#collection-modal .dp-shop-cart{position:fixed;top:16px;right:76px;z-index:10001;display:inline-flex!important;align-items:center;justify-content:center;gap:4px;min-width:52px;height:46px;padding:0 10px;border:1px solid #b28a4b;border-radius:999px;background:#354333;color:#f4ead8;cursor:pointer;font:inherit;box-shadow:none}
+#collection-modal .dp-shop-cart-count{font:600 .85rem Arial,sans-serif;color:#f4ead8}
+@media(max-width:700px){#collection-modal .dp-shop-cart{top:10px;right:60px;height:40px;min-width:48px;padding:0 8px}}
 
 @media(max-width:1100px){
   .dp-header-inner{height:72px;grid-template-columns:54px 1fr 82px;gap:10px}
@@ -4945,7 +4952,7 @@ section,
 
 
       <button type="button" class="dp-cart" onclick="openCart()" aria-label="Warenkorb öffnen">
-        <span class="dp-cart-icon" aria-hidden="true">♡</span>
+        <svg class="dp-cart-icon" aria-hidden="true" focusable="false" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l1.2 14H3.8L5 7Z"/><path d="M8.5 9V5.5a3.5 3.5 0 0 1 7 0V9"/></svg>
         <span class="dp-cart-number">0</span>
       </button>
       <span
@@ -5825,6 +5832,7 @@ section,
     <div class="collection-modal-inner" onclick="event.stopPropagation()">
         <button class="collection-back" type="button" onclick="backToHome()">← Zurück</button>
         <button class="collection-close" type="button" onclick="closeCollection()" aria-label="Shop schließen">&times;</button>
+        <button class="dp-shop-cart" type="button" onclick="openCart()" aria-label="Warenkorb öffnen (0 Artikel)"><svg aria-hidden="true" focusable="false" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l1.2 14H3.8L5 7Z"/><path d="M8.5 9V5.5a3.5 3.5 0 0 1 7 0V9"/></svg><span class="dp-shop-cart-count">0</span></button>
         <h2 id="collection-title">Shop</h2>
 
         <div id="shop-tabs" class="shop-tabs">
@@ -7307,7 +7315,7 @@ function navigateShop(kind, value){
       <div id="paypalButtons"></div>
       <p id="paypalStatus" class="cart-note" role="status" aria-live="polite"></p>
       <button id="paypalRetry" type="button" class="voucher-apply" hidden>Zahlung fortsetzen / Status prüfen</button>
-      <button id="paypalCancel" type="button" class="voucher-remove" hidden>Offenen PayPal-Vorgang schließen</button>
+      <button id="paypalCancel" type="button" class="voucher-remove" hidden>PayPal-Zahlung abbrechen</button>
     </div>
     <button id="cancelStripeCheckout" class="voucher-remove" type="button" onclick="cancelPreparedStripeCheckout()" hidden>Bezahlvorgang abbrechen</button>
     <p id="checkoutStatus" class="cart-note" role="status"></p>
@@ -8493,13 +8501,24 @@ function toggleCustomerAccount() {
 (function(){
   function syncHeaderCart(){
     var source=document.querySelector('.cart-count');
-    var target=document.querySelector('.dp-cart-number');
-    if(source && target) target.textContent=(source.textContent||'0').trim();
+    if(source){
+      var count=(source.textContent||'0').trim()||'0';
+      document.querySelectorAll('.dp-cart-number,.dp-shop-cart-count').forEach(function(target){
+        target.textContent=count;
+        target.closest('button')?.setAttribute('aria-label','Warenkorb öffnen ('+count+' Artikel)');
+      });
+    }
   }
   document.addEventListener('DOMContentLoaded',function(){
     syncHeaderCart();
     var source=document.querySelector('.cart-count');
     if(source) new MutationObserver(syncHeaderCart).observe(source,{childList:true,subtree:true,characterData:true});
+    const url=new URL(location.href);
+    if(url.searchParams.get('cart')==='open'){
+      url.searchParams.delete('cart');
+      history.replaceState(history.state,'',url.href);
+      openCart();
+    }
   });
 })();
 </script>

@@ -124,6 +124,16 @@
     });
     window.addEventListener('pageshow',()=>{navigating=false;const status=document.getElementById('dp-seo-purchase-status');if(status)status.textContent='';});
   }
-  function init(){sync();tick();setInterval(tick,15000);if(document.getElementById('dp-seo-availability')){initSeoPurchase();void checkSeo();setInterval(checkSeo,30000);window.addEventListener('focus',checkSeo);}}
+  function syncExternalCart(){
+    let count=0;
+    try{const items=JSON.parse(localStorage.getItem('dragemorCart')||'[]');if(Array.isArray(items))count=items.length;}catch{}
+    document.querySelectorAll('[data-dp-cart-count]').forEach(el=>{
+      el.textContent=String(count);
+      el.closest('a')?.setAttribute('aria-label','Warenkorb öffnen ('+count+' Artikel)');
+    });
+  }
+  window.addEventListener('storage',e=>{if(e.key==='dragemorCart')syncExternalCart();});
+  window.addEventListener('pageshow',syncExternalCart);
+  function init(){syncExternalCart();sync();tick();setInterval(tick,15000);if(document.getElementById('dp-seo-availability')){initSeoPurchase();void checkSeo();setInterval(checkSeo,30000);window.addEventListener('focus',checkSeo);}}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

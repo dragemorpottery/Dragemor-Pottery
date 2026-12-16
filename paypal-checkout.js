@@ -1,4 +1,4 @@
-/* Direct PayPal checkout with same-tab approval and verified return. */
+/* Direct PayPal checkout with a separate approval tab and verified return. */
 (() => {
   const endpoint = '/api/create-checkout-session?provider=paypal';
   const box = document.getElementById('paypalCheckout');
@@ -14,6 +14,8 @@
   const isReturn = paypalReturn === 'return' || paypalReturn === 'cancel';
   let unmatchedReturn = false;
   const storageKey = 'dragemorPayPalPending';
+  const resultKey = 'dragemorPayPalResult';
+  let approvalTab = null;
   try { pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) {}
   if (pending && (!pending.orderId || !pending.token || !Array.isArray(pending.items))) pending = null;
 
@@ -22,6 +24,14 @@
     try { if (value) sessionStorage.setItem(storageKey, JSON.stringify(value)); else sessionStorage.removeItem(storageKey); } catch (_) {}
   }
   function message(text) { status.textContent = text; }
+  function notifyOtherTab(orderId) {
+    // The other tab independently verifies the status using its own capability.
+    try { localStorage.setItem(resultKey, JSON.stringify({orderId, at: Date.now()})); } catch (_) {}
+  }
+  function closeApprovalTab() {
+    try { if (approvalTab && !approvalTab.closed) approvalTab.close(); } catch (_) {}
+    approvalTab = null;
+  }
   async function request(body) {
     const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await response.json().catch(() => ({}));
@@ -59,7 +69,13 @@
     if (!completed) return;
     setPending(null);
     const purchasedIds = new Set(completed.items.map(i => i.id));
-    // Preserve any other pieces added while the PayPal window was open.
+    // Another tab may have added products while the approval page was open.
+    try {
+      const current = JSON.parse(localStorage.getItem('dragemorCart') || 'null');
+      if (Array.isArray(current)) dragemorCart = current;
+      const voucher = localStorage.getItem('dragemorVoucher');
+      if (voucher !== null && voucher !== undefined) dragemorVoucher = JSON.parse(voucher);
+    } catch (_) {}
     dragemorCart = dragemorCart.filter(i => !purchasedIds.has(i.id));
     if (dragemorVoucher?.code === completed.voucherCode) { dragemorVoucher = null; saveVoucher(); }
     try { localStorage.setItem('dragemorCart', JSON.stringify(dragemorCart)); } catch (_) {}
@@ -82,12 +98,15 @@
     busy = true; refresh();
     message('PayPal-Zahlung wird sicher geprüft …');
     try {
-      const result = await request({ action, orderId: pending.orderId, token: pending.token });
-      if (result.status === 'paid') success();
-      else if (result.status === 'cancelled') {
-        setPending(null); message('PayPal wurde geschlossen. Deine Artikel bleiben im Warenkorb.');
+      const orderId = pending.orderId;
+      const result = await request({ action, orderId, token: pending.token });
+      if (result.status === 'paid') {
+        success(); closeApprovalTab(); notifyOtherTab(orderId);
+      } else if (result.status === 'cancelled') {
+        setPending(null); closeApprovalTab(); notifyOtherTab(orderId);
+        message('PayPal-Zahlung abgebrochen. Deine Artikel bleiben im Warenkorb.');
       } else if (result.status === 'denied') {
-        setPending(null);
+        setPending(null); closeApprovalTab(); notifyOtherTab(orderId);
         message('PayPal hat die Zahlung abgelehnt. Bitte wähle eine andere Zahlungsart oder versuche es erneut.');
       } else {
         message('Deine Zahlung ist noch nicht bestätigt. Bitte prüfe den Status hier erneut, bevor du eine neue Zahlung startest.');
@@ -103,6 +122,18 @@
     loading = true; refresh();
     message('PayPal wird geöffnet …');
     let redirecting = false;
+    // Open synchronously during the click, not after the asynchronous order creation.
+    // Keep the original cart reachable even if the mobile PayPal tab is closed.
+    try {
+      if (typeof window.open === 'function') {
+        approvalTab = window.open('about:blank', '_blank');
+        if (approvalTab) {
+          approvalTab.opener = null;
+          approvalTab.document.title = 'PayPal wird geöffnet – Dragemor Pottery';
+          approvalTab.document.body.textContent = 'PayPal wird geöffnet …';
+        }
+      }
+    } catch (_) { closeApprovalTab(); }
     try {
       const cfg = await prepareConfig();
       if (!cfg?.enabled) throw new Error('PayPal ist momentan nicht verfügbar.');
@@ -122,15 +153,35 @@
       if (!['https://www.paypal.com', 'https://www.sandbox.paypal.com'].includes(approvalUrl.origin) ||
           approvalUrl.username || approvalUrl.password) throw new Error('PayPal hat keinen gültigen Zahlungslink geliefert.');
       if (window.isStripeCheckoutActive?.()) throw new Error('Ein anderer Bezahlvorgang ist offen. Bitte zuerst die PayPal-Zahlung abbrechen.');
-      window.location.assign(approvalUrl.href);
-      redirecting = true;
-    } catch (e) { message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
+      if (approvalTab && !approvalTab.closed) {
+        try {
+          // about:blank inherits this origin. Seed the child tab before leaving it.
+          approvalTab.sessionStorage.setItem(storageKey, JSON.stringify(pending));
+          const copied = JSON.parse(approvalTab.sessionStorage.getItem(storageKey) || 'null');
+          if (copied?.orderId !== pending.orderId || copied?.token !== pending.token) throw new Error('Zahlungssitzung konnte nicht übertragen werden.');
+          approvalTab.location.replace(approvalUrl.href);
+          message('PayPal ist in einem neuen Tab geöffnet. Du kannst die Zahlung hier abbrechen oder den Status prüfen.');
+        } catch (_) {
+          closeApprovalTab();
+          message('PayPal konnte nicht in einem neuen Tab geöffnet werden. Bitte brich den offenen Vorgang hier ab und versuche es erneut.');
+        }
+      } else if (typeof window.open === 'function') {
+        // Do not navigate away from the only shop tab if the browser blocks/closes the new one.
+        message('Der PayPal-Tab wurde blockiert oder geschlossen. Bitte brich den Vorgang hier ab und erlaube neue Tabs für den Shop.');
+      } else {
+        window.location.assign(approvalUrl.href);
+        redirecting = true;
+      }
+    } catch (e) { closeApprovalTab(); message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
     finally { if (!redirecting) { loading = false; refresh(); } }
   }
   choose.addEventListener('click', beginPayPalCheckout);
   window.beginPayPalCheckout = beginPayPalCheckout;
   if (document.getElementById('productPayPalButton')?.id === 'productPayPalButton') void prepareConfig();
-  if (pending) message('Eine PayPal-Zahlung ist noch offen. Bitte zuerst den Status prüfen.');
+  if (pending) {
+    message('Eine PayPal-Zahlung ist noch offen. Du kannst sie prüfen oder abbrechen.');
+    if (!isReturn) { openCart(); box.hidden = false; }
+  }
   refresh();
   if (isReturn) {
     const orderId = returnUrl.searchParams.get('token');
@@ -148,6 +199,18 @@
       refresh();
     }
   }
+  window.addEventListener('storage', event => {
+    if (event.key !== resultKey || !pending || busy) return;
+    try {
+      if (JSON.parse(event.newValue || 'null')?.orderId === pending.orderId) void check('status');
+    } catch (_) {}
+  });
+  window.addEventListener('focus', () => {
+    if (!pending || busy || loading || isReturn) return;
+    openCart(); box.hidden = false;
+    if (approvalTab?.closed) message('Der PayPal-Tab wurde geschlossen. Du kannst den Zahlungsstatus prüfen oder den Vorgang abbrechen.');
+    refresh();
+  });
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     try {
