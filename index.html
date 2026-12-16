@@ -7827,7 +7827,7 @@ function prepareCartButton(product){
   const already=dragemorCart.some(x=>x.id===product.id);
   delete note.dataset.dpReservation;
   if(product.available === null){ btn.disabled=true; btn.textContent='Verfügbarkeit wird geprüft …'; note.textContent='Der Bestand wird mit der Verwaltung abgeglichen.'; }
-  else if(product.available === false){ btn.disabled=true; btn.textContent='Kommt bald wieder ♡'; note.textContent='Ein ähnliches Stück kommt bald wieder.'; }
+  else if(product.available === false){ btn.disabled=true; btn.textContent=product.stockStatus==='sold'?'Verkauft':'Kommt bald wieder ♡'; note.textContent=product.stockStatus==='sold'?'Dieses Einzelstück wurde verkauft. Du kannst es dir weiterhin merken.':'Ein ähnliches Stück kommt bald wieder.'; }
   else if(product.reserved){ btn.disabled=true; btn.textContent='Kurzzeitig reserviert'; note.dataset.dpReservation=product.reservedUntil || ''; note.textContent=window.DragemorGuest?.reservationText(product.reservedUntil) || 'Dieses Einzelstück ist gerade in einem Bezahlvorgang.'; }
   else if(price===null){ btn.disabled=true; btn.textContent='Variante / Preis noch auswählen'; note.textContent='Dieses Produkt hat noch keinen eindeutigen Einzelpreis und kann deshalb noch nicht in den Warenkorb gelegt werden.'; }
   else if(already){ btn.disabled=true; btn.textContent='Bereits im Warenkorb'; note.textContent='Dieses handgefertigte Einzelstück ist bereits für deinen Warenkorb vorgemerkt.'; }
