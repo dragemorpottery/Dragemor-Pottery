@@ -7495,6 +7495,7 @@ async function buyCurrentProductWithPayPal(){
   if(!addCurrentProductToCart()) return;
   if(dragemorCart.length!==1 || dragemorCart[0].id!==id || currentPreparedStripeCheckout(false) || hasPendingPayPalExpress()) return;
   await window.beginPayPalCheckout?.();
+  document.getElementById('paypalCheckout')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
 }
 async function buyCurrentProductNow(){
   if(stripeCheckoutStarting || window.isPayPalCheckoutBusy?.()) { openCart(); return; }
