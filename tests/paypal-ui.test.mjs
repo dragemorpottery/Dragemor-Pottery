@@ -82,24 +82,20 @@ test('browser back from cached redirect restores recovery controls',async()=>{
   await h.node('paypalRetry').click();assert.equal(h.requests[1].action,'capture');
 });
 
-test('new PayPal tab keeps original shop active and permits explicit cancellation',async()=>{
-  const h=harness({newTab:true,result:'cancelled'});await h.open();
-  await h.context.beginPayPalCheckout();
-  assert.equal(h.redirect,approvalUrl);assert.equal(h.child.opener,null);
-  assert.equal(JSON.parse(h.childSaved.get('dragemorPayPalPending')).token,pendingOrder.token);
-  assert.equal(h.node('paypalCancel').hidden,false);assert.equal(h.node('paypalCancel').disabled,false);
-  h.child.closed=true;h.events.focus();
-  assert.match(h.node('paypalStatus').textContent,/geschlossen/);
-  await h.node('paypalCancel').click();assert.equal(h.requests.at(-1).action,'cancel');
-  assert.equal(h.context.dragemorCart.length,2);assert.equal(h.saved.has('dragemorPayPalPending'),false);
+test('PayPal redirects in the same tab regardless of popup policy',async()=>{
+  for(const blocked of [true,false]){
+    const h=harness({newTab:true,blocked});await h.open();
+    h.context.open=()=>{throw new Error('Must never open a popup');};
+    await h.context.beginPayPalCheckout();
+    assert.equal(h.redirect,approvalUrl);
+    assert.equal(h.requests.length,1);
+    assert.equal(h.childSaved.size,0);
+    assert.equal(JSON.parse(h.saved.get('dragemorPayPalPending')).token,pendingOrder.token);
+    await h.context.beginPayPalCheckout();assert.equal(h.requests.length,1);
+  }
 });
-test('blocked new tab never navigates the original shop away',async()=>{
-  const h=harness({newTab:true,blocked:true});await h.open();await h.context.beginPayPalCheckout();
-  assert.equal(h.redirect,undefined);assert.equal(h.node('paypalCancel').hidden,false);
-  assert.match(h.node('paypalStatus').textContent,/blockiert/);
-});
-test('other tab result is verified via server without a second capture',async()=>{
-  const h=harness({newTab:true});await h.open();await h.context.beginPayPalCheckout();
+test('legacy other-tab result is verified via server without a second capture',async()=>{
+  const h=harness({pending:pendingOrder});await h.open();
   h.events.storage({key:'dragemorPayPalResult',newValue:JSON.stringify({orderId:pendingOrder.orderId})});
   await new Promise(r=>setImmediate(r));assert.equal(h.requests.at(-1).action,'status');
   assert.equal(h.saved.has('dragemorPayPalPending'),false);
