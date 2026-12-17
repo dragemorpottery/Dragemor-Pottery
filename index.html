@@ -5,7 +5,9 @@
     <script>
       // Remove the payment-return reference before analytics and third-party resources load.
       (()=>{const url=new URL(location.href);if(url.searchParams.get('checkout')==='success'){
-        const id=url.searchParams.get('reviewSession');if(id){window.dragemorReviewSession=id;url.searchParams.delete('reviewSession');history.replaceState(history.state,'',url.href);}
+        const id=url.searchParams.get('reviewSession'),reviewHash=url.hash.startsWith('#shop&reviewToken='),token=reviewHash?url.hash.slice('#shop&reviewToken='.length):'';
+        if(id&&/^[a-f0-9]{64}$/.test(token))window.dragemorReviewSession={session:id,token};
+        if(id||reviewHash){url.searchParams.delete('reviewSession');if(reviewHash)url.hash='shop';history.replaceState(history.state,'',url.href);}
       }})();
     </script>
     <script>
@@ -7964,9 +7966,7 @@ openProduct = function(type,index,pushHistory=true){
     <section id="review-invite-panel" hidden style="margin:18px auto;padding:16px;border:1px solid #aeb8a7;border-radius:14px;text-align:left;background:#f8faf5">
       <form id="review-invite-form">
         <p style="font-weight:600;margin-bottom:8px">Darf ich dich später nach deiner Meinung fragen?</p>
-        <label style="display:flex;align-items:flex-start;gap:8px;line-height:1.55"><input type="checkbox" id="review-email-agree" required style="width:auto;flex-shrink:0;margin-top:5px;accent-color:#344e40"> <span>Ich möchte einmalig etwa 14 Tage nach meiner Zahlung per E-Mail von Dragemor Pottery zu einer Bewertung eingeladen werden. Die Zustimmung ist freiwillig und kann jederzeit per E-Mail an kontakt@dragemor-pottery.de widerrufen werden.</span></label>
-        <label for="review-email-confirm" id="review-email-label" style="display:block;margin:10px 0 4px;font-size:.9em">Bestätige die E-Mail-Adresse deiner Bestellung.</label>
-        <input id="review-email-confirm" type="email" autocomplete="email" maxlength="320" placeholder="Deine Bestell-E-Mail-Adresse" style="width:100%;padding:10px;border:1px solid #adb8aa;border-radius:8px;background:white;color:#344338">
+        <label style="display:flex;align-items:flex-start;gap:8px;line-height:1.55"><input type="checkbox" id="review-email-agree" required style="width:auto;flex-shrink:0;margin-top:5px;accent-color:#344e40"> <span>Ich möchte einmalig etwa 14 Tage nach meiner Zahlung eine Bewertungseinladung von Dragemor Pottery an die E-Mail-Adresse meiner Bestellung erhalten. Die Zustimmung ist freiwillig und kann jederzeit per E-Mail an kontakt@dragemor-pottery.de widerrufen werden.</span></label>
         <button type="submit" class="order-success-button" style="margin-top:12px">Einmalige Einladung erhalten</button>
       </form>
       <p id="review-email-status" role="status" style="margin:8px 0 0"></p>
@@ -7999,10 +7999,6 @@ window.showReviewInvitation = async function(proof){
   reviewInvitationProof=proof;
   const form=document.getElementById('review-invite-form');form.reset();form.hidden=false;form.querySelector('button').disabled=false;document.getElementById('review-email-status').textContent='';
   document.getElementById('review-invite-panel').hidden=false;
-  const email=document.getElementById('review-email-confirm');
-  email.required=proof.provider!=='demo';
-  email.hidden=proof.provider==='demo';
-  document.getElementById('review-email-label').hidden=proof.provider==='demo';
 };
 document.getElementById('review-invite-form').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -8010,7 +8006,7 @@ document.getElementById('review-invite-form').addEventListener('submit',async e=
   const status=document.getElementById('review-email-status'),button=e.target.querySelector('button');
   button.disabled=true;status.textContent='Einwilligung wird gespeichert …';
   try {
-    const response=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'review-email-consent',...reviewInvitationProof,email:document.getElementById('review-email-confirm').value,consent:true})});
+    const response=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'review-email-consent',...reviewInvitationProof,consent:true})});
     const result=await response.json();
     if(!response.ok)throw Error(result.error||'Einwilligung konnte nicht gespeichert werden.');
     e.target.hidden=true;reviewInvitationProof=null;window.dragemorReviewSession=null;
@@ -8052,7 +8048,7 @@ function handleCheckoutReturn(){
   const params=new URLSearchParams(window.location.search);
   const checkoutResult=params.get('checkout');
   if(checkoutResult==='success'){
-    if(window.dragemorReviewSession) window.showReviewInvitation({provider:'stripe',session:window.dragemorReviewSession});
+    if(window.dragemorReviewSession) window.showReviewInvitation({provider:'stripe',...window.dragemorReviewSession});
     forgetPreparedStripeCheckout();
     // Each optional cart operation must leave the confirmation usable on failure.
     try { localStorage.removeItem('dragemorCart'); } catch(e) {}
