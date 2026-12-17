@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+import {validateCash,placeCashOrder,changeCashStatus,fulfillCash,cashPreviewSafe} from '../lib/cash-pickup.js';
+import {reserveStripeStock} from '../lib/checkout-stock.js';
+import {readFile} from 'node:fs/promises';
+const db=new PGlite();
+const sql=async(parts,...vals)=>(await db.query(parts.reduce((q,p,i)=>q+(i?'$'+i:'')+p,''),vals)).rows;
+await db.exec("CREATE TABLE products (product_id TEXT PRIMARY KEY, name TEXT, price INTEGER, status TEXT, updated_at TIMESTAMPTZ DEFAULT NOW())");
+const body=(id,extra={})=>({token:crypto.randomUUID(),delivery:'pickup',items:[{id,price:1}],email:'test@example.test',billing:{name:'Test Kunde',line1:'Teststraße 1',postal_code:'12345',city:'Teststadt'},...extra});
+test('cash is rejected for shipping, vouchers and invalid address',()=>{
+  assert.throws(()=>validateCash(body('x',{delivery:'shipping'})),/Selbstabholung/);
+  assert.throws(()=>validateCash(body('x',{voucherCode:'DRGTEST'})),/Online/);
+  assert.throws(()=>validateCash(body('x',{email:'bad'})),/E-Mail/);
+  assert.equal(cashPreviewSafe({VERCEL_ENV:'preview',DATABASE_URL:'live',PAYPAL_TEST_DATABASE_URL:'test'}),false);
+});
+test('cash pickup uses database price, blocks duplicate sales, retries and restores stock at cancellation',async()=>{
+  await db.exec("INSERT INTO products VALUES ('cup','Tasse',2500,'available',NOW()),('bowl','Schale',3100,'available',NOW())");
+  const input=body('cup');
+  const order=await placeCashOrder(sql,input);
+  assert.equal(order.status,'pending');
+  assert.equal(order.session.payment_status,'unpaid');
+  assert.equal(order.session.amount_total,2500);
+  assert.equal(order.session.total_details.amount_shipping,0);
+  assert.equal((await sql`SELECT status FROM products WHERE product_id='cup'`)[0].status,'sold');
+  assert.equal((await placeCashOrder(sql,input)).id,order.id);
+  await assert.rejects(placeCashOrder(sql,body('cup')),/verfügbar/);
+  await changeCashStatus(sql,order.id,'cancelled');
+  assert.equal((await sql`SELECT status FROM products WHERE product_id='cup'`)[0].status,'available');
+  const second=await placeCashOrder(sql,body('cup'));
+  await changeCashStatus(sql,second.id,'paid');
+  assert.equal((await sql`SELECT status FROM products WHERE product_id='cup'`)[0].status,'sold');
+  await assert.rejects(changeCashStatus(sql,second.id,'cancelled'));
+  const [prod]=await sql`SELECT updated_at::text AS version FROM products WHERE product_id='bowl'`;
+  await reserveStripeStock(sql,[{id:'bowl',product:{amount:3100,stockVersion:prod.version}}]);
+  await assert.rejects(placeCashOrder(sql,body('bowl')),/reserviert/);
+});
+test('fulfillment sends all emails once, preview never sends',async()=>{
+  await db.exec("INSERT INTO products VALUES ('plate','Teller',1800,'available',NOW())");
+  const order=await placeCashOrder(sql,body('plate'));const sent=[];const deps={makeInvoice:async()=> 'DP-TEST',makePdf:async()=> Buffer.from('PDF'),customerEmail:async s=>sent.push(s.payment_status),invoiceEmail:async s=>sent.push(s.invoice_pdf_base64),internalEmail:async()=>sent.push('internal')};
+  assert.equal(await fulfillCash(sql,order.id,{...deps,preview:true}),false);
+  assert.equal(sent.length,0);
+  assert.equal(await fulfillCash(sql,order.id,deps),true);
+  assert.deepEqual(sent,['unpaid','UERG','internal']);
+  assert.equal(await fulfillCash(sql,order.id,deps),true);
+  assert.equal(sent.length,3);
+});
+test('cash UI is conditional and uses a separate submit',async()=>{
+  const html=await readFile(new URL('../guest-shop.js',import.meta.url),'utf8');
+  assert.match(html,/cashBox.hidden=!pickup/);
+  assert.match(html,/if\(cartDelivery!=='pickup'/);
+  assert.match(html,/provider=cash/);
+});

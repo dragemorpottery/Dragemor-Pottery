@@ -192,10 +192,17 @@
       <button type="button" data-bereich="gutscheine">Gutscheine</button>
       <button type="button" data-bereich="keramik">Keramik</button>
       <button type="button" data-bereich="leder">Leder</button>
+      <button type="button" data-bereich="abholung">Abholbestellungen</button>
       <button type="button" data-bereich="maerkte">Markttermine</button>
       <button type="button" onclick="location.href='/bewertungen-verwalten.html'">Bewertungen</button>
     </div>
 
+    <div id="cashPickupBereich" class="adminBereich">
+      <h2>Abholbestellungen</h2>
+      <p>Barzahlung erst nach Erhalt des Geldes bestätigen. Bei Stornierung wird das unveränderte Stück wieder freigegeben; bereits ausgestellte Rechnungen bleiben erhalten und müssen in der Buchhaltung berichtigt werden.</p>
+      <div id="cashPickupOrders"></div>
+      <p id="cashPickupAdminStatus" role="status"></p>
+    </div>
     <div id="marktBereich" class="adminBereich">
       <h2>Markt-Termine</h2>
 
@@ -307,6 +314,44 @@
     let aktiveKeramikKategorie = null;
     let produktDatenCache = {};
 
+    async function loadCashPickupOrders(){
+      const box=document.getElementById('cashPickupOrders'),status=document.getElementById('cashPickupAdminStatus');
+      box.replaceChildren();status.textContent='Bestellungen werden geladen …';
+      try{
+        const response=await fetch('/api/admin-products?resource=cash-pickup',{cache:'no-store'});
+        const data=await response.json();
+        if(!response.ok)throw Error(data.error||'Laden fehlgeschlagen.');
+        status.textContent='';
+        if(!data.orders.length)box.textContent='Noch keine Abholbestellungen.';
+        for(const order of data.orders){
+          const card=document.createElement('div');card.style.cssText='padding:14px;border:1px solid #aeb8a7;border-radius:12px;margin:12px 0';
+          const line=text=>{const p=document.createElement('p');p.textContent=text;card.append(p);};
+          const c=order.session.customer_details;
+          line(({pending:'Abholung ausstehend – unbezahlt',paid:'Bezahlt',cancelled:'Storniert'})[order.status]+' · '+new Date(order.created_at).toLocaleDateString('de-DE'));
+          line(c.name+' · '+c.email);
+          line(order.items.map(x=>x.description).join(', ')+' · '+(order.session.amount_total/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}));
+          line('Rechnung: '+(order.invoice_number||'noch offen')+' · E-Mails: '+(order.invoice_sent&&order.customer_sent&&order.internal_sent?'versendet':'ausstehend'));
+          if(order.status==='pending'||order.status==='paid'){
+            const actions=order.status==='pending'?[['paid','Barzahlung bestätigen'],['cancelled','Stornieren und Bestand freigeben']]:[];
+            if(!order.invoice_sent||!order.customer_sent||!order.internal_sent)actions.push(['retry','E-Mail-Versand erneut prüfen']);
+            for(const [action,label] of actions){
+              const button=document.createElement('button');button.type='button';button.textContent=label;
+              button.onclick=async()=>{
+                if(action!=='retry'&&!confirm(label+'?'))return;
+                button.disabled=true;
+                try{
+                  const r=await fetch('/api/admin-products?resource=cash-pickup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:order.id})});
+                  const result=await r.json();if(!r.ok||!result.ok)throw Error(result.error||'Aktion konnte nicht bestätigt werden.');
+                  await loadCashPickupOrders();
+                }catch(e){status.textContent=e.message;button.disabled=false;}
+              };
+              card.append(button);
+            }
+          }
+          box.append(card);
+        }
+      }catch(e){status.textContent=e.message;}
+    }
     function alleBereicheSchliessen() {
       document.querySelectorAll(".adminBereich").forEach(bereich => {
         bereich.classList.remove("aktiv");
@@ -329,6 +374,11 @@
       const produktTitel =
         document.getElementById("produktBereichTitel");
 
+      if (name === "abholung") {
+        document.getElementById("cashPickupBereich").classList.add("aktiv");
+        loadCashPickupOrders();
+        return;
+      }
       if (name === "gutscheine") {
         document.getElementById("gutscheinBereich").classList.add("aktiv");
         ladeGutscheine();

@@ -1,3 +1,4 @@
+import { cashCheckout } from '../lib/cash-pickup.js';
 import { reserveStripeStock, releaseStripeStock } from '../lib/checkout-stock.js';
 import { ensureVoucherTables } from '../lib/vouchers.js';
 import { paypalCheckout } from '../lib/paypal.js';
@@ -147,6 +148,7 @@ export default async function handler(req, res) {
       (!process.env.PAYPAL_TEST_DATABASE_URL || process.env.DATABASE_URL !== process.env.PAYPAL_TEST_DATABASE_URL)) {
     return res.status(503).json({error:"Die isolierte Testdatenbank ist noch nicht eingerichtet."});
   }
+  if (req.query?.provider === 'cash') return cashCheckout(req,res);
   if (req.query?.provider === 'paypal') return paypalCheckout(req, res);
   if (process.env.VERCEL_ENV === "preview" && !/^(sk|rk)_test_/.test(process.env.STRIPE_TEST_SECRET_KEY || "")) {
     return res.status(503).json({error:"Stripe-Testmodus ist nicht sicher eingerichtet."});
