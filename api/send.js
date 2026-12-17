@@ -33,7 +33,7 @@ async function sendEmail(payload) {
 }
 
 export default async function handler(req, res) {
-  if (req.query?.reviewCron === "1" || req.query?.reviewEmailAdmin === "1" || String(req.body?.type || "").startsWith("review-email-")) return serveReviewEmail(req,res);
+  if (req.query?.reviewCron === "1" || req.query?.reviewEmailAvailability === "1" || req.query?.reviewEmailAdmin === "1" || String(req.body?.type || "").startsWith("review-email-")) return serveReviewEmail(req,res);
   if (req.query?.reviews === "1" || String(req.body?.type || "").startsWith("reviews-")) return serveReviews(req, res);
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Methode nicht erlaubt" });
