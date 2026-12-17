@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deliveryMethod, shippingCents, applyStripeDelivery, pickupBilling } from '../lib/delivery.js';
+import { deliveryMethod, shippingCents, applyStripeDelivery, pickupBilling, pickupWhatsApp, pickupEmailText } from '../lib/delivery.js';
 import { paypalCheckout, paidSession } from '../lib/paypal.js';
 import { sendCustomerOrderEmail, sendInternalOrderEmail } from '../lib/order-fulfillment.js';
 
@@ -71,4 +71,26 @@ test('pickup/customer and internal emails clearly identify collection and do not
     assert.match(messages[0].html,/Termin/);assert.doesNotMatch(messages[0].html,/Sobald dein Paket/);
     assert.match(messages[1].text,/kein Versand/);
   }finally{globalThis.fetch=original;}
+});
+
+test('WhatsApp contact is configured server side, encodes order reference, and appears only on pickup email',async()=>{
+  const number='491234567890',env={PICKUP_WHATSAPP_NUMBER:number};
+  assert.equal(pickupWhatsApp('test',{}),null);
+  assert.equal(pickupWhatsApp('test',{PICKUP_WHATSAPP_NUMBER:'https://invalid'}),null);
+  const url=new URL(pickupWhatsApp('order #42',env));
+  assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/'+number);
+  assert.match(url.searchParams.get('text'),/order #42/);
+  const old=process.env.PICKUP_WHATSAPP_NUMBER, fetchOld=globalThis.fetch, messages=[];
+  process.env.PICKUP_WHATSAPP_NUMBER=number;
+  globalThis.fetch=async(_url,req)=>{messages.push(JSON.parse(req.body));return {ok:true};};
+  const session={id:'order #42',metadata:{dragemor_delivery:'pickup'},amount_total:2000,customer_details:{name:'Test',email:'test@example.test'}};
+  try{
+    await sendCustomerOrderEmail(session,[]);
+    await sendCustomerOrderEmail({...session,metadata:{dragemor_delivery:'shipping'}},[]);
+    assert.match(messages[0].html,/Abholtermin über WhatsApp vereinbaren/);
+    assert.ok(messages[0].text.includes(pickupWhatsApp(session.id)));
+    assert.match(pickupEmailText(session.id),/wa.me/);
+    assert.doesNotMatch(messages[1].html,/wa\.me/);
+    assert.doesNotMatch(messages[1].text,/WhatsApp/);
+  }finally{globalThis.fetch=fetchOld;if(old===undefined)delete process.env.PICKUP_WHATSAPP_NUMBER;else process.env.PICKUP_WHATSAPP_NUMBER=old;}
 });

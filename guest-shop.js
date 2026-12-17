@@ -257,6 +257,7 @@ async function startCashPickup(event){
     overlay.querySelector('.order-success-card > p:nth-of-type(2)').textContent='Deine Abholbestellung ist eingegangen. Du bezahlst bar bei der vereinbarten Abholung.';
     overlay.querySelector('.order-success-card > p:nth-of-type(3)').textContent=data.preview?'Testmodus: Es werden keine E-Mails verschickt.':data.emailed?'Bestellbestätigung und Rechnung erhältst du per E-Mail. Bitte prüfe auch deinen Spam-Ordner.':'Deine Bestellung ist gespeichert. Der E-Mail-Versand konnte noch nicht vollständig bestätigt werden. Bitte bestelle nicht erneut; ich prüfe den Versand.';
     setOrderDeliveryNote('pickup');
+    window.showPickupWhatsApp?.(data.pickupWhatsApp);
     document.getElementById('review-invite-panel').hidden=true;
     overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');overlay.style.setProperty('z-index','2147483647','important');document.body.style.overflow='hidden';
     void refreshShopProductData(true);
@@ -266,3 +267,25 @@ async function startCashPickup(event){
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initCashPickup,{once:true});else initCashPickup();
 })();
+
+// Only render a contact button when the checkout server confirmed a pickup order.
+window.showPickupWhatsApp=function(raw){
+  const note=document.getElementById('orderDeliveryNote');
+  if(!note || !raw)return;
+  let url;
+  try {url=new URL(raw);if(url.origin!=='https://wa.me'||!/^\/[1-9][0-9]{7,14}$/.test(url.pathname))return;}catch(_){return;}
+  const message='Ich bereite dein Lieblingsstück zur Selbstabholung in Tielen vor. Bitte vereinbare deinen Abholtermin über WhatsApp und komm erst nach Absprache vorbei.';
+  note.textContent=message;
+  if(!note.dataset.pickupObserver){note.dataset.pickupObserver='1';new MutationObserver(()=>{if(document.getElementById('pickupWhatsAppButton')&&note.textContent!==message)note.textContent=message;}).observe(note,{childList:true,subtree:true,characterData:true});}
+  let a=document.getElementById('pickupWhatsAppButton');
+  if(!a){a=document.createElement('a');a.id='pickupWhatsAppButton';a.className='order-success-button';a.style.cssText='display:block;width:fit-content;max-width:100%;margin:12px auto;text-decoration:none;box-sizing:border-box';note.insertAdjacentElement('afterend',a);}
+  a.textContent='Abholtermin über WhatsApp vereinbaren';a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';
+};
+document.addEventListener('DOMContentLoaded',()=>{
+  const params=new URLSearchParams(location.search);
+  const proof=window.dragemorReviewSession;
+  if(params.get('checkout')!=='success'||params.get('delivery')!=='pickup'||!proof)return;
+  fetch('/api/create-checkout-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'pickup-contact',...proof})})
+    .then(r=>r.ok?r.json():null).then(data=>{if(document.getElementById('orderSuccessOverlay')?.classList.contains('active'))window.showPickupWhatsApp(data?.pickupWhatsApp);}).catch(()=>{});
+});
+document.addEventListener('click',e=>{if(e.target.closest?.('[onclick="closeOrderSuccess()"]'))document.getElementById('pickupWhatsAppButton')?.remove();});
