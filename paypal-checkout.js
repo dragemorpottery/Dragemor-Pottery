@@ -100,6 +100,7 @@
   async function check(action) {
     if (!pending || busy) return;
     busy = true; refresh();
+    window.DragemorCheckoutLoader?.show(action==='cancel'?'Dein Bezahlvorgang wird beendet …':'Deine Zahlung wird bestätigt …');
     message('PayPal-Zahlung wird sicher geprüft …');
     try {
       const orderId = pending.orderId;
@@ -116,7 +117,7 @@
         message('Deine Zahlung ist noch nicht bestätigt. Bitte prüfe den Status hier erneut, bevor du eine neue Zahlung startest.');
       }
     } catch (e) { message(e.message); }
-    finally { busy = false; refresh(); }
+    finally { window.DragemorCheckoutLoader?.hide(); busy = false; refresh(); }
   }
   retry.addEventListener('click', () => {
     if (!pending?.fallbackApprovalUrl) return check('capture');
@@ -126,13 +127,15 @@
     const { fallbackApprovalUrl, ...activeOrder } = pending;
     setPending(activeOrder);
     refresh();
-    window.location.assign(url);
+    window.DragemorCheckoutLoader?.show('Du wirst sicher zu PayPal weitergeleitet …');
+    try{window.location.assign(url);}catch(e){window.DragemorCheckoutLoader?.hide();message('PayPal konnte nicht geöffnet werden. Bitte versuche es erneut.');}
   });
   cancel.addEventListener('click', () => check('cancel'));
   async function beginPayPalCheckout() {
     if (loading || busy || unavailable || pending || unmatchedReturn) return;
     if (window.isStripeCheckoutActive?.()) { message('Ein Bezahlvorgang ist bereits offen.'); return; }
     loading = true; refresh();
+    window.DragemorCheckoutLoader?.show('Deine Bestellung wird vorbereitet …');
     message('PayPal wird geöffnet …');
     let redirecting = false;
     try {
@@ -153,10 +156,11 @@
       const approvalUrl = validApprovalUrl(result.approvalUrl);
       if (!approvalUrl) throw new Error('PayPal hat keinen gültigen Zahlungslink geliefert.');
       if (window.isStripeCheckoutActive?.()) throw new Error('Ein anderer Bezahlvorgang ist offen. Bitte zuerst die PayPal-Zahlung abbrechen.');
+      window.DragemorCheckoutLoader?.show('Du wirst sicher zu PayPal weitergeleitet …');
       window.location.assign(approvalUrl);
       redirecting = true;
     } catch (e) { message(e.message || 'PayPal konnte nicht geöffnet werden.'); }
-    finally { if (!redirecting) { loading = false; refresh(); } }
+    finally { if (!redirecting) { window.DragemorCheckoutLoader?.hide(); loading = false; refresh(); } }
   }
   choose.addEventListener('click', beginPayPalCheckout);
   window.beginPayPalCheckout = beginPayPalCheckout;
@@ -176,6 +180,7 @@
       void check(paypalReturn === 'return' ? 'capture' : 'cancel');
     } else {
       unmatchedReturn = true;
+      window.DragemorCheckoutLoader?.hide();
       openCart();
       box.hidden = false;
       message('Die PayPal-Rückkehr konnte keiner Zahlung in diesem Tab zugeordnet werden. Bitte prüfe deine PayPal-Aktivitäten oder kehre zum ursprünglichen Shop-Tab zurück, bevor du erneut bezahlst.');
