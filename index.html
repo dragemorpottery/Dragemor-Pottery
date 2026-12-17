@@ -3,6 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <script>
+      // Remove the payment-return reference before analytics and third-party resources load.
+      (()=>{const url=new URL(location.href);if(url.searchParams.get('checkout')==='success'){
+        const id=url.searchParams.get('reviewSession');if(id){window.dragemorReviewSession=id;url.searchParams.delete('reviewSession');history.replaceState(history.state,'',url.href);}
+      }})();
+    </script>
+    <script>
       // Vercel Web Analytics: product hash views should appear as individual pages.
       // This changes only the reported URL, not the address or navigation in the shop.
       window.va = window.va || function () {
@@ -5575,6 +5581,8 @@ section,
                 E-Mail-Dienst. Für den technischen E-Mail-Versand nutze ich Resend.
             </p>
 
+            <h3>Freiwillige Bewertungseinladungen</h3>
+            <p>Nach einer Bestellung kannst du ausdrücklich in eine einmalige Bewertungseinladung per E-Mail einwilligen. Hierfür verarbeite ich deine Bestellreferenz, Bestell-E-Mail-Adresse und den Zeitpunkt sowie die Fassung deiner Einwilligung auf Grundlage von Art. 6 Abs. 1 lit. a DSGVO. Etwa 14 Tage nach Zahlung wird über Resend ein persönlicher Bewertungslink versandt. Ohne Zustimmung findet kein Versand statt. Du kannst die Einwilligung jederzeit mit Wirkung für die Zukunft unter <a href="mailto:kontakt@dragemor-pottery.de">kontakt@dragemor-pottery.de</a> widerrufen. Der Kauf ist unabhängig von deiner Entscheidung.</p>
             <h3>4. Elektronische Widerrufsfunktion</h3>
             <p>
                 Wenn du die elektronische Widerrufsfunktion nutzt, verarbeite ich deinen Namen, deine
@@ -7953,6 +7961,16 @@ openProduct = function(type,index,pushHistory=true){
     <p>Deine Zahlung war erfolgreich und deine Bestellung ist bei Dragemor Pottery eingegangen.</p>
     <p>Deine Bestellbestätigung und Rechnung erhältst du per E-Mail. Solltest du keine Nachricht in deinem Posteingang finden, schau bitte auch in deinem Spam- oder Junk-Ordner nach.</p>
     <p>Ich mache dein neues Lieblingsstück nun mit großer Sorgfalt für den Versand bereit.</p>
+    <section id="review-invite-panel" hidden style="margin:18px auto;padding:16px;border:1px solid #aeb8a7;border-radius:14px;text-align:left;background:#f8faf5">
+      <form id="review-invite-form">
+        <p style="font-weight:600;margin-bottom:8px">Darf ich dich später nach deiner Meinung fragen?</p>
+        <label style="display:flex;align-items:flex-start;gap:8px;line-height:1.55"><input type="checkbox" id="review-email-agree" required style="width:auto;flex-shrink:0;margin-top:5px;accent-color:#344e40"> <span>Ich möchte einmalig etwa 14 Tage nach meiner Zahlung per E-Mail von Dragemor Pottery zu einer Bewertung eingeladen werden. Die Zustimmung ist freiwillig und kann jederzeit per E-Mail an kontakt@dragemor-pottery.de widerrufen werden.</span></label>
+        <label for="review-email-confirm" id="review-email-label" style="display:block;margin:10px 0 4px;font-size:.9em">Bestätige die E-Mail-Adresse deiner Bestellung.</label>
+        <input id="review-email-confirm" type="email" autocomplete="email" maxlength="320" placeholder="Deine Bestell-E-Mail-Adresse" style="width:100%;padding:10px;border:1px solid #adb8aa;border-radius:8px;background:white;color:#344338">
+        <button type="submit" class="order-success-button" style="margin-top:12px">Einmalige Einladung erhalten</button>
+      </form>
+      <p id="review-email-status" role="status" style="margin:8px 0 0"></p>
+    </section>
     <button type="button" class="order-success-button" onclick="closeOrderSuccess()">Zurück zum Shop</button>
   </div>
 </div>
@@ -7970,6 +7988,29 @@ openProduct = function(type,index,pushHistory=true){
 @media(max-width:600px){.order-success-overlay{padding:12px}.order-success-card{padding:24px 20px;max-height:calc(100dvh - 24px)}.order-success-mark{width:48px;height:48px;margin-bottom:12px}.order-success-card h2{margin-bottom:14px}.order-success-card p{line-height:1.55;margin-bottom:12px}.order-success-button{margin-top:8px}}
 </style>
 <script>
+let reviewInvitationProof = null;
+window.showReviewInvitation = function(proof){
+  if (!proof || reviewInvitationProof) return;
+  reviewInvitationProof=proof;
+  document.getElementById('review-invite-panel').hidden=false;
+  const email=document.getElementById('review-email-confirm');
+  email.required=proof.provider!=='demo';
+  email.hidden=proof.provider==='demo';
+  document.getElementById('review-email-label').hidden=proof.provider==='demo';
+};
+document.getElementById('review-invite-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!reviewInvitationProof||!document.getElementById('review-email-agree').checked)return;
+  const status=document.getElementById('review-email-status'),button=e.target.querySelector('button');
+  button.disabled=true;status.textContent='Einwilligung wird gespeichert …';
+  try {
+    const response=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'review-email-consent',...reviewInvitationProof,email:document.getElementById('review-email-confirm').value,consent:true})});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error||'Einwilligung konnte nicht gespeichert werden.');
+    e.target.hidden=true;reviewInvitationProof=null;window.dragemorReviewSession=null;
+    status.textContent=result.preview?'Testeinwilligung gespeichert. Es wird keine E-Mail verschickt.':'Vielen Dank! Du erhältst etwa 14 Tage nach deiner Zahlung einmalig deinen persönlichen Bewertungslink.';
+  }catch(err){status.textContent=err.message;button.disabled=false;}
+});
 function closeOrderSuccess(){
   const overlay=document.getElementById('orderSuccessOverlay');
   if(overlay){
@@ -7992,6 +8033,7 @@ function handleCheckoutReturn(){
   const params=new URLSearchParams(window.location.search);
   const checkoutResult=params.get('checkout');
   if(checkoutResult==='success'){
+    if(window.dragemorReviewSession) window.showReviewInvitation({provider:'stripe',session:window.dragemorReviewSession});
     forgetPreparedStripeCheckout();
     // Each optional cart operation must leave the confirmation usable on failure.
     try { localStorage.removeItem('dragemorCart'); } catch(e) {}
