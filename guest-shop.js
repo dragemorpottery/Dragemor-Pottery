@@ -160,7 +160,13 @@
           <label>Ort<input id="cashCity" autocomplete="address-level2" maxlength="100" required></label>
           <label>E-Mail-Adresse<input id="cashEmail" type="email" autocomplete="email" maxlength="254" required></label>
           <p>Deutschland</p>
-          <button id="cashPickupSubmit" type="submit" class="cart-checkout">Zahlungspflichtig bestellen</button>
+          <div id="cashCodePanel" hidden>
+            <p>Wir haben dir einen sechsstelligen Code per E-Mail geschickt. Bitte prüfe auch deinen Spam-Ordner.</p>
+            <label>Bestätigungscode<input id="cashCode" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
+            <button type="button" id="cashCodeResend" class="cart-checkout">Neuen Code anfordern</button>
+          </div>
+          <button id="cashPickupSubmit" type="submit" class="cart-checkout">Bestätigungscode anfordern</button>
+          <p id="cashCodeNote">Dein Artikel bleibt bis zur bestätigten Bestellung verfügbar.</p>
         </fieldset>
       </form>
       <p class="cart-note" id="cashPickupStatus" role="status" aria-live="polite"></p>
@@ -171,7 +177,7 @@
     const dialog=document.getElementById('cashPickupDialog'),form=document.getElementById('cashPickupForm');
     // Explicit display override for hidden containers, independent of shop styles.
     const style=document.createElement('style');style.textContent=`
-      #cashPickup[hidden],#cashPickupDialog:not([open]){display:none!important}
+      #cashPickup[hidden],#cashCodePanel[hidden],#cashPickupDialog:not([open]){display:none!important}
       #cashPickupDialog{position:fixed;inset:0;margin:auto!important;box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #aeb8a7;border-radius:20px;padding:18px;background:#f8f6ef;color:#354333;box-shadow:0 12px 48px #17281944}
       #cashPickupDialog::backdrop{background:rgba(18,25,17,.68)}
       #cashPickupDialog .cash-dialog-header{display:flex;align-items:center;gap:12px;justify-content:space-between}
@@ -197,6 +203,11 @@
     dialog.addEventListener('cancel',e=>{if(stripeCheckoutStarting)e.preventDefault();});
     dialog.addEventListener('close',()=>{if(!choose.disabled&&!choose.closest('[hidden]'))choose.focus({preventScroll:true});});
     form.addEventListener('submit',startCashPickup);
+    document.getElementById('cashCodeResend').addEventListener('click',event=>startCashPickup(event,true));
+    for(const id of ['cashName','cashStreet','cashPostcode','cashCity','cashEmail'])document.getElementById(id).addEventListener('input',()=>{
+      clearCashCode();
+      try{sessionStorage.removeItem('dpCashOrder');}catch(_){}
+    });
     const originalRender=renderCart;
     renderCart=function(...args){const result=originalRender.apply(this,args);syncCashPickup();return result;};
     const originalSelect=selectCartDelivery;
@@ -224,45 +235,72 @@
   if(!pickup&&document.getElementById('cashPickupDialog').open)document.getElementById('cashPickupDialog').close();
 
   }
-async function startCashPickup(event){
+function clearCashCode(){
+  document.getElementById('cashCodePanel').hidden=true;
+  const code=document.getElementById('cashCode');code.required=false;code.value='';
+  document.getElementById('cashPickupSubmit').textContent='Bestätigungscode anfordern';
+}
+function showCashCode(){
+  document.getElementById('cashCodePanel').hidden=false;
+  document.getElementById('cashCode').required=true;
+  document.getElementById('cashPickupSubmit').textContent='Zahlungspflichtig bestellen';
+}
+async function startCashPickup(event,resend=false){
   event.preventDefault();
   const status=document.getElementById('cashPickupStatus');
   if(cartDelivery!=='pickup'||stripeCheckoutStarting||document.getElementById('cashPickupChoose').disabled||hasPendingPayPalExpress()||window.isPayPalCheckoutBusy?.()||currentPreparedStripeCheckout(false)||dragemorVoucher){status.textContent='Die Bestellung ist gerade nicht möglich. Bitte prüfe deinen Warenkorb und die Zahlungsart.';return;}
   const val=id=>document.getElementById(id).value.trim();
-  const fingerprint=currentCheckoutFingerprint()+'|'+val('cashEmail').toLowerCase();
-  let pending;
-  try{pending=JSON.parse(sessionStorage.getItem('dpCashOrder')||'null');}catch(_){}
-  if(pending?.fingerprint!==fingerprint){pending={fingerprint,token:crypto.randomUUID()};try{sessionStorage.setItem('dpCashOrder',JSON.stringify(pending));}catch(_){}}
+  const billing={name:val('cashName'),line1:val('cashStreet'),postal_code:val('cashPostcode'),city:val('cashCity')};
+  const form=document.getElementById('cashPickupForm');
+  const codeInput=document.getElementById('cashCode');
+  if(resend){codeInput.required=false;codeInput.value='';}
+  if(!form.reportValidity()){if(resend)codeInput.required=true;return;}
   stripeCheckoutStarting=true;
-  status.textContent='Deine Abholbestellung wird sicher vorbereitet …';
+  let focusCode=false;
+  status.textContent='Bitte warte einen Moment …';
   document.getElementById('cashPickupClose').disabled=true;
   lockCartDelivery();
   document.getElementById('cashPickupFields').disabled=true;
   document.getElementById('cashPickupChoose').disabled=true;
   document.getElementById('cartCheckout').disabled=true;
   window.refreshPayPalCheckout?.(true);
-  window.DragemorCheckoutLoader?.show('Deine Abholbestellung wird vorbereitet …');
+  window.DragemorCheckoutLoader?.show('Deine Anfrage wird verarbeitet …');
   try{
-    const response=await fetch('/api/create-checkout-session?provider=cash',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:pending.token,delivery:cartDelivery,items:dragemorCart.map(x=>({id:x.id})),email:val('cashEmail'),billing:{name:val('cashName'),line1:val('cashStreet'),postal_code:val('cashPostcode'),city:val('cashCity')}})});
+    const raw=JSON.stringify([currentCheckoutFingerprint(),val('cashEmail').toLowerCase(),billing]);
+    const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');
+    let pending;
+    try{pending=JSON.parse(sessionStorage.getItem('dpCashOrder')||'null');}catch(_){}
+    if(pending?.fingerprint!==fingerprint){pending={fingerprint,token:crypto.randomUUID(),codeSent:false};clearCashCode();}
+    if(!resend&&pending.codeSent&&document.getElementById('cashCodePanel').hidden){showCashCode();focusCode=true;status.textContent='Bitte gib den zuvor per E-Mail erhaltenen Code ein.';return;}
+    const requestCode=resend||!pending.codeSent;
+    if(resend)pending={fingerprint,token:crypto.randomUUID(),codeSent:false};
+    try{sessionStorage.setItem('dpCashOrder',JSON.stringify(pending));}catch(_){}
+    const response=await fetch('/api/create-checkout-session?provider=cash',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:requestCode?'request-code':'place-order',token:pending.token,delivery:cartDelivery,items:dragemorCart.map(x=>({id:x.id})),email:val('cashEmail'),billing,...(!requestCode?{code:val('cashCode')}:{})})});
     const data=await response.json();
     if(!response.ok||!data.ok)throw Error(data.error||'Bestellung konnte nicht bestätigt werden.');
+    if(requestCode){
+      pending.codeSent=true;try{sessionStorage.setItem('dpCashOrder',JSON.stringify(pending));}catch(_){}
+      showCashCode();codeInput.value='';focusCode=true;
+      status.textContent='Der Code wurde versendet und ist 15 Minuten gültig. Es wurde noch keine Bestellung ausgelöst.';
+      return;
+    }
     try{sessionStorage.removeItem('dpCashOrder');localStorage.removeItem('dragemorCart');}catch(_){}
     dragemorCart=[];
     closeCart();
-    document.getElementById('cashPickupForm').reset();
+    document.getElementById('cashPickupForm').reset();clearCashCode();
     document.getElementById('cashPickupDialog').close();
     status.textContent='';
     const overlay=document.getElementById('orderSuccessOverlay');
     document.getElementById('orderSuccessTitle').textContent=data.preview?'Test: Vielen Dank für deine Bestellung ♡':'Vielen Dank für deine Bestellung ♡';
     overlay.querySelector('.order-success-card > p:nth-of-type(2)').textContent='Deine Abholbestellung ist eingegangen. Du bezahlst bar bei der vereinbarten Abholung.';
-    overlay.querySelector('.order-success-card > p:nth-of-type(3)').textContent=data.preview?'Testmodus: Es werden keine E-Mails verschickt.':data.emailed?'Bestellbestätigung und Rechnung erhältst du per E-Mail. Bitte prüfe auch deinen Spam-Ordner.':'Deine Bestellung ist gespeichert. Der E-Mail-Versand konnte noch nicht vollständig bestätigt werden. Bitte bestelle nicht erneut; ich prüfe den Versand.';
+    overlay.querySelector('.order-success-card > p:nth-of-type(3)').textContent=data.preview?'Testmodus: Nur der Bestätigungscode wird per E-Mail verschickt.':data.emailed?'Bestellbestätigung und Rechnung erhältst du per E-Mail. Bitte prüfe auch deinen Spam-Ordner.':'Deine Bestellung ist gespeichert. Der E-Mail-Versand konnte noch nicht vollständig bestätigt werden. Bitte bestelle nicht erneut; ich prüfe den Versand.';
     setOrderDeliveryNote('pickup');
     window.showPickupWhatsApp?.(data.pickupWhatsApp);
     document.getElementById('review-invite-panel').hidden=true;
     overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');overlay.style.setProperty('z-index','2147483647','important');document.body.style.overflow='hidden';
     void refreshShopProductData(true);
   }catch(error){status.textContent=error.message;}
-  finally{stripeCheckoutStarting=false;document.getElementById('cashPickupClose').disabled=false;lockCartDelivery();window.DragemorCheckoutLoader?.hide();const message=status.textContent;renderCart();if(message)status.textContent=message;}
+  finally{stripeCheckoutStarting=false;document.getElementById('cashPickupClose').disabled=false;lockCartDelivery();window.DragemorCheckoutLoader?.hide();const message=status.textContent;renderCart();if(message)status.textContent=message;if(!document.getElementById('cashCodePanel').hidden)codeInput.required=true;if(focusCode)codeInput.focus();}
 }
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initCashPickup,{once:true});else initCashPickup();
