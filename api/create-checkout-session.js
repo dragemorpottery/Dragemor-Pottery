@@ -502,7 +502,7 @@ export default async function handler(req, res) {
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("expires_at", String(Math.floor(Date.now() / 1000) + 31 * 60));
-    params.set("success_url", `${origin}/?checkout=success#shop`);
+    params.set("success_url", `${origin}/?checkout=success&reviewSession={CHECKOUT_SESSION_ID}#shop`);
 
     const cancelQuery = new URLSearchParams({ checkout: "cancel", stockReservation: stockClaimId });
     if (voucherReservation?.token) {
