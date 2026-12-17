@@ -9,10 +9,11 @@ import { ensureReviewConsents, ensureReviewTable } from '../lib/review-schema.js
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const adminCookie=()=> 'dragemor_admin='+crypto.createHmac('sha256',process.env.ADMIN_PASSWORD).update('dragemor-admin').digest('hex');
 const host='shop.example.test';
-const consent=(proof,email='fixture@example.test')=>({type:'review-email-consent',...proof,email,consent:true});
+const consent=proof=>({type:'review-email-consent',...proof,consent:true});
+const stripeToken='c'.repeat(64),otherStripeToken='d'.repeat(64),sandboxStripeToken='e'.repeat(64);
 
 test('review invitation workflow uses the correct invoice, keeps tests isolated and sends at most once',async t=>{
-  const vars={VERCEL_ENV:'production',DATABASE_URL:'fixture-live',PAYPAL_TEST_DATABASE_URL:'fixture-paypal-test',REVIEW_INVITES_ENABLED:'true',REVIEW_INVITE_SECRET:'test-only-key',RESEND_API_KEY:'fake-resend',CRON_SECRET:'test-cron',STRIPE_SECRET_KEY:'fake-stripe',ADMIN_PASSWORD:'fake-admin'};
+  const vars={VERCEL_ENV:'production',DATABASE_URL:'fixture-live',PAYPAL_TEST_DATABASE_URL:'fixture-paypal-test',REVIEW_INVITES_ENABLED:'true',REVIEW_INVITE_SECRET:'test-only-key',RESEND_API_KEY:'fake-resend',CRON_SECRET:'test-cron',STRIPE_SECRET_KEY:'sk_live_fixture',STRIPE_TEST_SECRET_KEY:'sk_test_fixture',ADMIN_PASSWORD:'fake-admin'};
   const previous=Object.fromEntries(Object.keys(vars).map(k=>[k,process.env[k]]));
   Object.assign(process.env,vars);
   const oldFetch=globalThis.fetch;
@@ -32,8 +33,13 @@ test('review invitation workflow uses the correct invoice, keeps tests isolated 
   const sent=[];
   globalThis.fetch=async (url,options)=>{
     if(String(url).startsWith('https://api.stripe.com/v1/checkout/sessions/')){
-      assert.ok(String(url).includes('cs_live_fixture'));
-      return new Response(JSON.stringify({livemode:true,payment_status:'paid',payment_intent:{latest_charge:{paid:true,refunded:false,disputed:false,amount_refunded:0}}}),{status:200});
+      const id=String(url).split('/').pop().split('?')[0];
+      const sandboxPayment=id==='cs_test_fixture';
+      assert.equal(options.headers.Authorization,sandboxPayment?'Bearer sk_test_fixture':'Bearer sk_live_fixture');
+      const proofToken=sandboxPayment?sandboxStripeToken:id==='cs_live_other'?otherStripeToken:stripeToken;
+      const email=id==='cs_live_other'?'other@example.test':'fixture@example.test';
+      return new Response(JSON.stringify({id,livemode:!sandboxPayment,payment_status:'paid',customer_details:{email},
+        metadata:{dragemor_review_token_hash:hash(proofToken)},payment_intent:{latest_charge:{paid:true,refunded:false,disputed:false,amount_refunded:0}}}),{status:200});
     }
     assert.equal(url,'https://api.resend.com/emails');assert.equal(options.headers['Idempotency-Key'],'dragemor-review-email-1');
     sent.push(JSON.parse(options.body));return new Response(JSON.stringify({id:'simulated-message'}),{status:200});
@@ -43,27 +49,29 @@ test('review invitation workflow uses the correct invoice, keeps tests isolated 
     const res={code:200,setHeader(){},status(code){this.code=code;return this;},json(data){return {status:this.code,data};}};
     return handler(req,res,{connect});
   }
-  const proof={provider:'stripe',session:'cs_live_fixture'};
+  const proof={provider:'stripe',session:'cs_live_fixture',token:stripeToken};
   const cron=()=>call({}, {reviewCron:'1'},{authorization:'Bearer test-cron'},'GET');
-  assert.equal((await call(consent(proof,'wrong@example.test'))).status,409);
+  assert.equal((await call(consent({...proof,token:'f'.repeat(64)}))).status,409);
+  assert.equal((await call(consent({provider:'stripe',session:'cs_live_fixture'}))).status,409);
   assert.equal((await call({...consent(proof),consent:false})).status,400);
-  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture'}))).status,409);
+  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture',token:sandboxStripeToken}))).status,409);
   assert.equal((await call(consent(proof),{},{origin:'https://evil.example'})).status,403);
   process.env.REVIEW_INVITES_ENABLED='false';
   assert.equal((await call({}, {reviewEmailAvailability:'1'},{},'GET')).data.enabled,false);
   assert.equal((await call(consent(proof))).status,503);
   process.env.REVIEW_INVITES_ENABLED='true';
   assert.equal((await call(consent(proof))).status,200);
-  assert.equal((await call(consent(proof))).status,200);
+  // An attacker-supplied recipient is ignored; the verified invoice owns the address.
+  assert.equal((await call({...consent(proof),email:'attacker@example.test'})).status,200);
   let rows=(await live.query("SELECT c.invoice_ref,i.stripe_session_id,(c.due_at-i.created_at)=INTERVAL '14 days' AS correct_due FROM review_email_consents c JOIN invoices i ON c.invoice_ref=i.id::text WHERE c.scope='production'")).rows;
   assert.equal(rows.length,1);assert.equal(rows[0].stripe_session_id,'cs_live_fixture');assert.equal(rows[0].correct_due,true);
   assert.equal((await cron()).data.sent,0);assert.equal(sent.length,0);
   // A test checkout uses only the matching sandbox invoice, never a production consent.
   process.env.VERCEL_ENV='preview';
-  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture'}))).status,503);
+  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture',token:sandboxStripeToken}))).status,503);
   process.env.DATABASE_URL='fixture-paypal-test';
   assert.equal((await call(consent(proof))).status,409);
-  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture'}))).data.preview,true);
+  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture',token:sandboxStripeToken}))).data.preview,true);
   const ppProof={provider:'paypal',orderId:ppId,token};
   assert.equal((await call(consent({...ppProof,token:'b'.repeat(64)}))).status,409);
   assert.equal((await call(consent(ppProof))).data.preview,true);
@@ -86,7 +94,7 @@ test('review invitation workflow uses the correct invoice, keeps tests isolated 
   assert.equal((await call(review,{}, {},'POST',serveReviews)).status,200);
   assert.equal((await call(review,{}, {},'POST',serveReviews)).status,400);
   // A withdrawn consent can neither be recreated nor be dispatched.
-  const second=consent({provider:'stripe',session:'cs_live_other'},'other@example.test');
+  const second=consent({provider:'stripe',session:'cs_live_other',token:otherStripeToken});
   assert.equal((await call(second)).status,200);
   const id=(await live.query("SELECT id FROM review_email_consents WHERE scope='production' AND invoice_ref='2'")).rows[0].id;
   assert.equal((await call({type:'review-email-admin-cancel',id:String(id)},{},admin)).status,200);
