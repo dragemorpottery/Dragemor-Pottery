@@ -10,6 +10,38 @@
         if(id||reviewHash){url.searchParams.delete('reviewSession');if(reviewHash)url.hash='shop';history.replaceState(history.state,'',url.href);}
       }})();
     </script>
+    <!-- Checkout waiting wheel: shown only while the shop is preparing or checking payment. -->
+    <style id="dragemor-checkout-wait-style">
+      #dpCheckoutWait{display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:24px;z-index:2147483646;background:rgba(21,31,24,.76);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);pointer-events:auto}
+      html.dp-checkout-waiting #dpCheckoutWait{display:flex}
+      #dpCheckoutWait .dp-wait-card{box-sizing:border-box;width:min(320px,100%);max-width:100%;padding:28px 24px 24px;border:1px solid #b79359;border-radius:22px;background:#eef0e7;color:#354333;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.24)}
+      #dpCheckoutWait .dp-dragon-wheel{position:relative;display:grid;place-items:center;width:106px;height:106px;margin:0 auto 19px;border:2px solid #cbbd9d;border-top-color:#9c7139;border-right-color:#9c7139;border-radius:50%;box-sizing:border-box;box-shadow:inset 0 0 0 3px #f4eddd;animation:dp-dragon-turn 2.9s linear infinite}
+      #dpCheckoutWait .dp-dragon-mark{width:80px;height:80px;border-radius:50%;display:block;background:#efe2c7 url('/bilder/logo.png') 50% 20%/270% auto no-repeat;box-shadow:0 0 0 1px #b79359,0 2px 6px rgba(45,34,19,.12)}
+      #dpCheckoutWait .dp-wait-brand{margin:0 0 9px;color:#6b6d59;font:600 .7rem/1.3 Georgia,serif;letter-spacing:.13em}
+      #dpCheckoutWait .dp-wait-message{margin:0;color:#354333;font:400 clamp(1.05rem,4vw,1.3rem)/1.45 Georgia,serif}
+      @keyframes dp-dragon-turn{to{transform:rotate(360deg)}}
+      @media(prefers-reduced-motion:reduce){#dpCheckoutWait .dp-dragon-wheel{animation:none}}
+    </style>
+    <script id="dragemor-checkout-wait-script">
+      (() => {
+        let timer=null, message='Deine Zahlung wird geprüft …';
+        const paint=()=>{const text=document.getElementById('dpCheckoutWaitMessage');if(text)text.textContent=message;};
+        const hide=()=>{clearTimeout(timer);timer=null;document.documentElement.classList.remove('dp-checkout-waiting');};
+        const show=(text)=>{
+          message=text||'Einen kleinen Moment bitte …';paint();
+          document.documentElement.classList.add('dp-checkout-waiting');
+          clearTimeout(timer);
+          // A lost connection must never trap the customer behind a loader.
+          timer=setTimeout(hide,60000);
+        };
+        window.DragemorCheckoutLoader={show,hide};
+        document.addEventListener('DOMContentLoaded',paint,{once:true});
+        window.addEventListener('pageshow',event=>{if(event.persisted)hide();});
+        const query=new URLSearchParams(location.search);
+        if(query.get('checkout')==='success'||query.get('paypal')==='return')show('Deine Zahlung wird bestätigt …');
+        else if(query.get('checkout')==='cancel'||query.get('paypal')==='cancel')show('Dein Bezahlvorgang wird beendet …');
+      })();
+    </script>
     <script>
       // Vercel Web Analytics: product hash views should appear as individual pages.
       // This changes only the reported URL, not the address or navigation in the shop.
@@ -4894,6 +4926,13 @@ section,
 
 
 <body>
+<div id="dpCheckoutWait" role="status" aria-live="polite" aria-atomic="true">
+  <div class="dp-wait-card">
+    <span class="dp-dragon-wheel" aria-hidden="true"><span class="dp-dragon-mark"></span></span>
+    <p class="dp-wait-brand">DRAGEMOR POTTERY</p>
+    <p class="dp-wait-message" id="dpCheckoutWaitMessage">Deine Zahlung wird geprüft …</p>
+  </div>
+</div>
 
 <section id="shop-category-home">
   <div class="shop-category-home-inner">
@@ -7729,7 +7768,8 @@ async function startStripeCheckout(){
   const checkoutFingerprint=currentCheckoutFingerprint();
   const existingCheckout=currentPreparedStripeCheckout();
   if(existingCheckout){
-    window.location.assign(existingCheckout.url);
+    window.DragemorCheckoutLoader?.show('Du wirst zur sicheren Zahlung weitergeleitet …');
+    try{window.location.assign(existingCheckout.url);}catch(error){window.DragemorCheckoutLoader?.hide();if(status)status.textContent='Die Kasse konnte nicht geöffnet werden. Bitte versuche es erneut.';}
     return;
   }
 
@@ -7741,6 +7781,8 @@ async function startStripeCheckout(){
   }
 
   stripeCheckoutStarting=true;
+  let stripeRedirecting=false;
+  window.DragemorCheckoutLoader?.show('Deine Bestellung wird vorbereitet …');
   checkout.disabled=true;
   checkout.textContent='Checkout wird vorbereitet …';
   if(status) status.textContent='Warenkorb und Gutschein werden sicher geprüft …';
@@ -7779,12 +7821,15 @@ async function startStripeCheckout(){
     if(currentCheckoutFingerprint() !== checkoutFingerprint) return;
     checkout.textContent='Zahlung fortsetzen';
     if(status) status.textContent='Falls Stripe sich nicht öffnet, tippe auf „Zahlung fortsetzen“.';
+    window.DragemorCheckoutLoader?.show('Du wirst zur sicheren Zahlung weitergeleitet …');
     window.location.assign(stripeUrl.href);
+    stripeRedirecting=true;
   }catch(error){
     console.error('Stripe Checkout Fehler:',error);
     if(status) status.textContent=error.message || 'Checkout konnte nicht gestartet werden.';
     checkout.textContent='Zur Kasse';
   }finally{
+    if(!stripeRedirecting)window.DragemorCheckoutLoader?.hide();
     stripeCheckoutStarting=false;
     const prepared=currentPreparedStripeCheckout();
     document.getElementById('cancelStripeCheckout').hidden=!currentPreparedStripeCheckout(false)?.stockReservation;
@@ -7798,6 +7843,7 @@ async function cancelPreparedStripeCheckout(stockReservation){
   const token=typeof stockReservation === 'string' ? stockReservation : currentPreparedStripeCheckout(false)?.stockReservation;
   if(!token || stripeCheckoutStarting) return;
   stripeCheckoutStarting=true;
+  window.DragemorCheckoutLoader?.show('Dein Bezahlvorgang wird beendet …');
   renderCart();
   const status=document.getElementById('checkoutStatus');
   status.textContent='Stripe-Abbruch wird geprüft …';
@@ -7820,6 +7866,7 @@ async function cancelPreparedStripeCheckout(stockReservation){
   }catch(error){
     message=error.message;
   }finally{
+    window.DragemorCheckoutLoader?.hide();
     stripeCheckoutStarting=false;
     renderCart();
     status.textContent=message;
@@ -8014,17 +8061,23 @@ document.getElementById('review-invite-form').addEventListener('submit',async e=
   }catch(err){status.textContent=err.message;button.disabled=false;}
 });
 if(new URLSearchParams(location.search).get('reviewDemo')==='1'){
-  fetch('/api/send?reviews=1',{cache:'no-store'}).then(r=>r.json()).then(data=>{
+  fetch('/api/send?reviews=1',{cache:'no-store'}).then(r=>r.json()).then(async data=>{
     if(!data.preview)return;
+    if(new URLSearchParams(location.search).get('checkoutLoaderDemo')==='1'){
+      window.DragemorCheckoutLoader?.show('Deine Zahlung wird bestätigt …');
+      await new Promise(resolve=>setTimeout(resolve,5000));
+    }
     const overlay=document.getElementById('orderSuccessOverlay');
     document.getElementById('orderSuccessTitle').textContent='Test: Vielen Dank für deine Bestellung ♡';
     overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');
     overlay.style.setProperty('z-index','2147483647','important');
     document.body.style.overflow='hidden';
+    window.DragemorCheckoutLoader?.hide();
     window.showReviewInvitation({provider:'demo'});
-  }).catch(()=>{});
+  }).catch(()=>{window.DragemorCheckoutLoader?.hide();});
 }
 function closeOrderSuccess(){
+  window.DragemorCheckoutLoader?.hide();
   reviewInvitationProof=null;window.dragemorReviewSession=null;
   document.getElementById('review-invite-panel').hidden=true;
   const overlay=document.getElementById('orderSuccessOverlay');
@@ -8074,6 +8127,7 @@ function handleCheckoutReturn(){
       overlay.style.setProperty('z-index','2147483647','important');
       document.body.style.overflow='hidden';
     }
+    window.DragemorCheckoutLoader?.hide();
   } else if(checkoutResult==='cancel'){
     openCart();
     const stockReservation=params.get('stockReservation');
@@ -8087,8 +8141,8 @@ function handleCheckoutReturn(){
           method:'POST',
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({action:'release-voucher',reservationToken:reservation})
-        }).catch(()=>{});
-      }
+        }).catch(()=>{}).finally(()=>window.DragemorCheckoutLoader?.hide());
+      }else window.DragemorCheckoutLoader?.hide();
     }
   }
 }
