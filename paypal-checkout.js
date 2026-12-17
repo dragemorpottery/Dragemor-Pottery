@@ -71,6 +71,7 @@
     const completed = pending;
     if (!completed) return;
     setPending(null);
+    window.showReviewInvitation?.({provider:'paypal',orderId:completed.orderId,token:completed.token});
     const purchasedIds = new Set(completed.items.map(i => i.id));
     // Another tab may have added products while the approval page was open.
     try {
