@@ -260,6 +260,8 @@ export default async function handler(req, res) {
   }
 
   const preview=process.env.VERCEL_ENV==='preview';
+  if(preview&&process.env.VERCEL_GIT_COMMIT_REF==='feat/review-email-invitations'&&
+    (!process.env.PAYPAL_TEST_DATABASE_URL||process.env.DATABASE_URL!==process.env.PAYPAL_TEST_DATABASE_URL))return res.status(503).json({error:'Die isolierte Testdatenbank ist noch nicht eingerichtet.'});
   const secret=preview?process.env.STRIPE_TEST_WEBHOOK_SECRET:process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
     return res.status(500).json({
