@@ -60,6 +60,10 @@
     },
     "api/send.js": {
       "maxDuration": 60
+    },
+    "api/admin-products.js": {
+      "maxDuration": 60,
+      "includeFiles": "bilder/logo.png"
     }
   },
   "crons": [

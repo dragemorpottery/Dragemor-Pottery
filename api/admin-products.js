@@ -1,3 +1,5 @@
+import { orderAdmin } from '../lib/order-admin.js';
+import { isAdmin as isOrderAdmin, adminScope } from '../lib/admin-session.js';
 import { marketHandler } from '../lib/market.js';
 import crypto from "crypto";
 
@@ -130,6 +132,13 @@ function nurErstesVorschaubild(images) {
 }
 
 export default async function handler(req, res) {
+  if(req.query?.resource==='orders'){
+    res.setHeader('Cache-Control','private, no-store');
+    if(!adminScope()||!isOrderAdmin(req))return res.status(401).json({error:'Nicht angemeldet.'});
+    if(!process.env.DATABASE_URL)return res.status(503).json({error:'Datenbank nicht eingerichtet.'});
+    const {neon}=await import('@neondatabase/serverless');
+    return orderAdmin(req,res,neon(process.env.DATABASE_URL));
+  }
   if (!isAdmin(req)) {
     return res.status(401).json({ error: "Nicht angemeldet." });
   }

@@ -158,6 +158,22 @@
         max-height: 210px;
       }
     }
+      .order-card { background:#f4f0e7; color:#34443a; border:1px solid #d5d3c4; border-radius:16px; padding:16px; margin:12px 0; overflow-wrap:anywhere; }
+    .order-card summary { cursor:pointer; padding:8px 0; }
+    .order-card button { margin:8px 0 0; background:#344d3e; }
+    .order-card button.secondary { background:transparent; color:#344d3e; border:1px solid #9b9e8d; }
+    .order-card button:disabled { opacity:.5; cursor:wait; }
+    .order-card label { display:block; margin-top:12px; }
+    .order-card input,.order-card select { margin:6px 0; }
+    .order-card p { margin:8px 0; line-height:1.5; }
+    .order-pill { display:inline-block; padding:5px 10px; border-radius:20px; background:#dfe8de; font-size:14px; margin-top:8px; }
+    .order-pill.review {background:#f0e1c4;color:#765522;}
+    .order-line { display:flex; gap:12px; justify-content:space-between; align-items:baseline; }
+    .order-controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .order-controls select,.order-controls input { margin:0; }
+    #orderStatus { line-height:1.5; white-space:pre-line; }
+    #orderPreview { border:1px solid #d4b77d; padding:12px; border-radius:10px; background:#f5e9d1; }
+    @media(max-width:520px){.order-controls{grid-template-columns:1fr}.order-card{padding:14px}}
   </style>
 </head>
 
@@ -189,11 +205,28 @@
     <p class="subtitle">Dragemor Pottery ♡</p>
 
     <div class="hauptmenue">
+      <button type="button" data-bereich="bestellungen">Bestellungen</button>
       <button type="button" data-bereich="gutscheine">Gutscheine</button>
       <button type="button" data-bereich="keramik">Keramik</button>
       <button type="button" data-bereich="leder">Leder</button>
       <button type="button" data-bereich="maerkte">Markttermine</button>
       <button type="button" onclick="location.href='/bewertungen-verwalten.html'">Bewertungen</button>
+    </div>
+
+    <div id="orderBereich" class="adminBereich">
+      <h2>Bestellungen</h2>
+      <p id="orderPreview" hidden>Testverwaltung — alle Benachrichtigungen werden nur simuliert. Keine E-Mail wird verschickt.</p>
+      <p id="orderCounts"></p>
+      <div class="order-controls">
+        <select id="orderFilter" aria-label="Bestellstatus">
+          <option value="open">Offene Bestellungen</option><option value="review">Altbestellungen prüfen</option><option value="completed">Erledigt</option><option value="all">Alle Bestellungen</option>
+        </select>
+        <input id="orderSearch" type="search" placeholder="Name, E-Mail, Rechnungsnummer" aria-label="Bestellungen suchen" maxlength="100">
+      </div>
+      <button id="orderRefresh" type="button" style="margin-top:10px">Suchen / aktualisieren</button>
+      <p id="orderStatus" role="status" aria-live="polite"></p>
+      <div id="orderList"></div>
+      <button id="orderMore" type="button" hidden>Weitere Bestellungen laden</button>
     </div>
 
     <div id="marktBereich" class="adminBereich">
@@ -328,6 +361,11 @@
         document.getElementById("keramikKategorien");
       const produktTitel =
         document.getElementById("produktBereichTitel");
+
+      if (name === "bestellungen") {
+        document.getElementById("orderBereich").classList.add("aktiv");
+        ladeBestellungen(true); return;
+      }
 
       if (name === "gutscheine") {
         document.getElementById("gutscheinBereich").classList.add("aktiv");
@@ -1325,10 +1363,109 @@
       }
     }
 
-    function zeigeVerwaltung() {
+
+    const orderLabels={review:"Zu prüfen",paid:"Bezahlt",preparing:"In Vorbereitung",shipped:"Versendet",pickup_ready:"Abholbereit",completed:"Erledigt"};
+    const orderDelivery={shipping:"Versand",pickup:"Selbstabholung",unknown:"Versandart unbekannt"};
+    const orderBase="/api/admin-products?resource=orders";
+    let orderPreview=false,orderOffset=0,orderRequest=0,orderBusy=false;
+    const oe=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+    const money=c=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(c||0)/100);
+    const orderStatus=document.getElementById("orderStatus");
+    const orderList=document.getElementById("orderList");
+    const orderMore=document.getElementById("orderMore");
+    function orderButton(parent,label,fn,secondary=false){
+      const b=oe("button",label,secondary?"secondary":"");b.type="button";b.addEventListener("click",fn);parent.append(b);return b;
+    }
+    function renderOrder(r){
+      const card=oe("article",null,"order-card");
+      const heading=oe("div",null,"order-line");
+      heading.append(oe("strong",r.invoice_number),oe("strong",money(r.total)));card.append(heading);
+      card.append(oe("div",new Date(r.created_at).toLocaleDateString("de-DE")+" · "+r.payment+" · "+orderDelivery[r.delivery]));
+      card.append(oe("span",orderLabels[r.state]||r.state,"order-pill "+r.state));
+      card.append(oe("p",r.customer_name||"Kein Name hinterlegt"));
+      const details=oe("details");details.append(oe("summary","Bestelldetails & Rechnung"));
+      details.append(oe("p",r.customer_email||"Keine E-Mail-Adresse hinterlegt"));
+      const address=oe("p",r.customer_address||"Keine Adresse hinterlegt");address.style.whiteSpace="pre-line";details.append(address);
+      const items=Array.isArray(r.items)?r.items:[];
+      for(const item of items){const line=oe("div",null,"order-line");line.append(oe("span",(item.quantity||1)+" × "+(item.description||"Artikel")),oe("span",money(item.amount_total)));details.append(line);}
+      details.append(oe("p","Versandkosten: "+money(r.shipping)));
+      if(r.tracking)details.append(oe("p","DHL-Sendungsnummer: "+r.tracking));
+      if(r.appointment)details.append(oe("p","Abholtermin: "+r.appointment));
+      if(r.notice_state==="sent")details.append(oe("p",orderPreview?"Benachrichtigung simuliert.":"Benachrichtigung vom Maildienst angenommen."));
+      if(!r.original_pdf)details.append(oe("p","Ältere Rechnung: PDF wird aus gespeicherten Daten als gekennzeichnete Kopie rekonstruiert."));
+      const download=orderButton(details,r.original_pdf?"Original-Rechnung herunterladen":"Rechnungskopie herunterladen",async()=>{
+        download.disabled=true;try{
+          const reply=await fetch(orderBase+"&download=1&id="+encodeURIComponent(r.id));
+          if(!reply.ok)throw Error((await reply.json()).error||"Rechnung konnte nicht geladen werden.");
+          const url=URL.createObjectURL(await reply.blob());const link=oe("a");
+          link.href=url;link.download=(r.original_pdf?"Rechnung-":"Rechnungskopie-")+r.invoice_number+".pdf";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+        }catch(e){orderStatus.textContent=e.message;}finally{download.disabled=false;}
+      },true);
+      card.append(details);
+      if(r.state==="review"){
+        card.append(oe("p","Altbestellung: Bitte prüfen, ob sie noch bearbeitet werden muss. Keine E-Mail wird automatisch gesendet."));
+        let delivery;
+        if(r.delivery==="unknown"){delivery=oe("select");delivery.setAttribute("aria-label","Versandart");for(const [v,t] of [["","Versandart auswählen"],["shipping","Versand"],["pickup","Selbstabholung"]]){const opt=oe("option",t);opt.value=v;delivery.append(opt);}card.append(delivery);}
+        orderButton(card,"Als offene Bestellung übernehmen",()=>{const d=delivery?delivery.value:r.delivery;if(!d){orderStatus.textContent="Bitte zuerst die Versandart auswählen.";return;}orderAction(r,"activate",{delivery:d},"Ist diese bezahlte Bestellung tatsächlich noch offen?");});
+        orderButton(card,"Als erledigt ablegen (ohne E-Mail)",()=>orderAction(r,"complete",{},"Diese Altbestellung als erledigt ablegen?"),true);
+      }
+      if(["paid","preparing"].includes(r.state)){
+        if(r.state==="paid"&&r.notice_state!=="pending")orderButton(card,"In Vorbereitung setzen",()=>orderAction(r,"prepare",{},"Bestellung in Vorbereitung setzen?"),true);
+        const shipping=r.delivery==="shipping";
+        const label=oe("label",shipping?"DHL-Sendungsnummer":"Vereinbarter Abholtermin (optional)");
+        const input=oe("input");input.type="text";input.maxLength=shipping?40:120;input.placeholder=shipping?"Sendungsnummer":"z. B. Freitag, 15–16 Uhr";input.autocomplete="off";label.append(input);card.append(label);
+        if(r.notice_state==="pending"){input.value=r.notice_detail||"";input.readOnly=true;card.append(oe("p",r.can_retry?"Versand nicht abschließend bestätigt. Ein identischer erneuter Versuch ist möglich.":"Benachrichtigung ausstehend. Bitte aktualisieren; nicht zusätzlich manuell verschicken."));}
+        const btn=orderButton(card,shipping?(orderPreview?"Versandmail simulieren":"Versand bestätigen & E-Mail senden"):(orderPreview?"Abholmail simulieren":"Abholbereit melden & E-Mail senden"),()=>{
+          const detail=input.value.trim();
+          if(shipping&&!/^[A-Za-z0-9]{8,40}$/.test(detail)){orderStatus.textContent="Bitte eine gültige Sendungsnummer eingeben.";input.focus();return;}
+          if(!orderPreview&&!r.customer_email){orderStatus.textContent="Keine Bestell-E-Mail-Adresse hinterlegt.";return;}
+          orderAction(r,"notify",{detail},(orderPreview?"Benachrichtigung simulieren?":"E-Mail an "+r.customer_email+" senden?")+"\n"+(shipping?"Sendungsnummer: "+detail:"Abholtermin: "+(detail||"Termin persönlich vereinbaren")));
+        });
+        if(r.notice_state==="pending"&&!r.can_retry)btn.disabled=true;
+      }
+      if(r.state==="shipped"||r.state==="pickup_ready")orderButton(card,r.state==="pickup_ready"?"Abgeholt / erledigt":"Als erledigt markieren",()=>orderAction(r,"complete",{},"Bestellung ohne weitere E-Mail als erledigt markieren?"));
+      return card;
+    }
+    async function ladeBestellungen(reset=true,successfulMessage=""){
+      if(reset){orderOffset=0;orderList.replaceChildren();}
+      const token=++orderRequest;orderMore.hidden=true;orderStatus.textContent="Bestellungen werden geladen …";
+      try{
+        const q=new URLSearchParams({filter:document.getElementById("orderFilter").value,search:document.getElementById("orderSearch").value,offset:String(orderOffset)});
+        const resp=await fetch(orderBase+"&"+q);const data=await resp.json();if(!resp.ok)throw Error(data.error||"Bestellungen konnten nicht geladen werden.");
+        if(token!==orderRequest)return;
+        orderPreview=data.preview===true;document.getElementById("orderPreview").hidden=!orderPreview;
+        const counts=Object.fromEntries(data.counts.map(x=>[x.state,Number(x.count)]));
+        document.getElementById("orderCounts").textContent=(["paid","preparing","shipped","pickup_ready"].reduce((n,k)=>n+(counts[k]||0),0))+" offen · "+(counts.review||0)+" zu prüfen · "+(counts.completed||0)+" erledigt";
+        orderStatus.textContent=[successfulMessage,data.pendingPayPal?data.pendingPayPal+" bezahlte PayPal-Bestellung(en) ohne fertige Rechnung — bitte Zahlungssystem prüfen.":"",!data.orders.length&&reset?"Keine passenden Bestellungen.":""].filter(Boolean).join("\n");
+        for(const row of data.orders)orderList.append(renderOrder(row));
+        orderOffset+=data.orders.length;orderMore.hidden=!data.hasMore;
+      }catch(e){if(token===orderRequest)orderStatus.textContent=e.message;}
+    }
+    async function orderAction(r,action,extra,question){
+      if(orderBusy||!window.confirm(question))return;
+      orderBusy=true;const buttons=[...orderList.querySelectorAll("button")].filter(b=>!b.disabled);buttons.forEach(b=>b.disabled=true);
+      orderStatus.textContent="Änderung wird gespeichert …";
+      try{
+        const resp=await fetch(orderBase,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:r.id,action,confirm:true,...extra})});
+        const data=await resp.json();if(!resp.ok)throw Error(data.error||"Änderung konnte nicht gespeichert werden.");
+        await ladeBestellungen(true,data.notice==="simulated"?"Testbenachrichtigung gespeichert. Keine E-Mail verschickt.":data.notice==="accepted"?"Maildienst hat die Benachrichtigung angenommen.":"Bestellstatus gespeichert.");
+      }catch(e){await ladeBestellungen(true,e.message);}finally{buttons.forEach(b=>b.disabled=false);orderBusy=false;}
+    }
+    document.getElementById("orderRefresh").addEventListener("click",()=>ladeBestellungen(true));
+    document.getElementById("orderFilter").addEventListener("change",()=>ladeBestellungen(true));
+    document.getElementById("orderSearch").addEventListener("keydown",e=>{if(e.key==="Enter")ladeBestellungen(true);});
+    orderMore.addEventListener("click",()=>ladeBestellungen(false));
+
+    function zeigeVerwaltung(scope) {
       loginBox.style.display = "none";
       verwaltung.style.display = "block";
 
+      if(scope==="preview") {
+        document.querySelectorAll(".hauptmenue button").forEach(b=>{b.hidden=b.dataset.bereich!=="bestellungen";});
+        document.getElementById("orderPreview").hidden=false;
+        document.getElementById("orderFilter").value="all";
+        zeigeBereich("bestellungen");
+      }
       // Daten werden erst geladen, wenn der jeweilige Bereich angeklickt wird.
       // Upload, Produktbilder und Website-Darstellung bleiben unverändert.
     }
@@ -1342,7 +1479,7 @@
 
           if (data.authenticated) {
             message.textContent = "Geschützte Sitzung aktiv ♡";
-            zeigeVerwaltung();
+            zeigeVerwaltung(data.scope);
             return true;
           }
         }

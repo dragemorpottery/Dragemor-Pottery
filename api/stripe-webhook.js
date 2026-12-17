@@ -1,3 +1,4 @@
+import { preserveStripePdf } from '../lib/order-workflow.js';
 import { releaseStripeStock } from '../lib/checkout-stock.js';
 import { ensureVoucherTables } from '../lib/vouchers.js';
 import { createInvoice, sendInternalOrderEmail, sendCustomerOrderEmail, sendInvoiceEmail } from '../lib/order-fulfillment.js';
@@ -240,11 +241,12 @@ async function processPaidCheckoutSession(session) {
 
   const invoiceNumber = await createInvoice(session, lineItems);
 
-  if (session.livemode === false) {
-    // Test checkout uses its isolated database, never the real customer mailing flow.
-    const {createInvoicePdf}=await import('../lib/order-fulfillment.js');
-    await createInvoicePdf({...session,sandbox:true},lineItems,invoiceNumber);
-  } else {
+  // Archive the exact PDF used by the invoice email, including in the isolated preview.
+  const {createInvoicePdf}=await import('../lib/order-fulfillment.js');
+  const {neon}=await import('@neondatabase/serverless');
+  session.invoice_pdf_base64=await preserveStripePdf(neon(process.env.DATABASE_URL),session,
+    ()=>createInvoicePdf({...session,sandbox:session.livemode===false},lineItems,invoiceNumber));
+  if (session.livemode !== false) {
     await sendInternalOrderEmail(session, lineItems);
     await sendCustomerOrderEmail(session, lineItems);
     await sendInvoiceEmail(session, lineItems, invoiceNumber);
