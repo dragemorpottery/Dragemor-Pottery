@@ -85,3 +85,29 @@ test('code requests rate limit by email',async()=>{
   for(let i=0;i<3;i++)await authorized(body('guard',{email}));
   await assert.rejects(authorized(body('guard',{email})),/Zu viele/);
 });
+
+test('cancelled invoice remains intact, a separate negative document is generated and email retries are idempotent',async()=>{
+  const {fulfillCashCancellation}=await import('../lib/cash-pickup.js');
+  const {PDFDocument}=await import('pdf-lib');
+  await db.exec("CREATE TABLE invoices (id BIGSERIAL PRIMARY KEY,invoice_number TEXT UNIQUE,stripe_session_id TEXT UNIQUE,customer_name TEXT,customer_email TEXT,customer_address TEXT,items JSONB,subtotal INTEGER,shipping INTEGER,total INTEGER); CREATE TABLE invoice_counters(year INTEGER PRIMARY KEY,last_number INTEGER)");
+  const [row]=await sql`SELECT id FROM cash_pickup_orders WHERE status='cancelled' LIMIT 1`;
+  await sql`INSERT INTO invoices(invoice_number,stripe_session_id,total) VALUES ('ORIGINAL-TEST',${row.id},2500)`;
+  const sent=[];
+  const deps={send:async(session,original,number,pdf)=>{
+    assert.equal(original,'ORIGINAL-TEST');assert.notEqual(number,original);
+    assert.ok((await PDFDocument.load(pdf)).getPageCount()>=1);
+    sent.push(number);
+  }};
+  assert.equal(await fulfillCashCancellation(sql,row.id,{...deps,preview:true}),false);
+  assert.equal(sent.length,0);
+  assert.equal(await fulfillCashCancellation(sql,row.id,deps),true);
+  assert.equal(await fulfillCashCancellation(sql,row.id,deps),true);
+  assert.equal(sent.length,1);
+  const receipts=await sql`SELECT invoice_number,stripe_session_id,total FROM invoices ORDER BY id`;
+  assert.equal(receipts.length,2);
+  assert.equal(receipts[0].total,2500);
+  assert.equal(receipts[1].total,-2500);
+  assert.equal(receipts[1].stripe_session_id,'cancel_'+row.id);
+  const [stored]=await sql`SELECT cancellation_sent,cancellation_number,cancellation_pdf FROM cash_pickup_orders WHERE id=${row.id}`;
+  assert.equal(stored.cancellation_sent,true);assert.equal(stored.cancellation_number,sent[0]);assert.ok(stored.cancellation_pdf);
+});

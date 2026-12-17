@@ -199,7 +199,7 @@
 
     <div id="cashPickupBereich" class="adminBereich">
       <h2>Abholbestellungen</h2>
-      <p>Barzahlung erst nach Erhalt des Geldes bestätigen. Bei Stornierung wird das unveränderte Stück wieder freigegeben; bereits ausgestellte Rechnungen bleiben erhalten und müssen in der Buchhaltung berichtigt werden.</p>
+      <p>Barzahlung erst nach Erhalt des Geldes bestätigen. Bei Stornierung wird das unveränderte Stück wieder freigegeben; bereits ausgestellte Rechnungen bleiben erhalten. Eine Stornorechnung wird separat erstellt und per E-Mail verschickt.</p>
       <div id="cashPickupOrders"></div>
       <p id="cashPickupAdminStatus" role="status"></p>
     </div>
@@ -331,9 +331,11 @@
           line(c.name+' · '+c.email);
           line(order.items.map(x=>x.description).join(', ')+' · '+(order.session.amount_total/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}));
           line('Rechnung: '+(order.invoice_number||'noch offen')+' · E-Mails: '+(order.invoice_sent&&order.customer_sent&&order.internal_sent?'versendet':'ausstehend'));
-          if(order.status==='pending'||order.status==='paid'){
+          if(order.status==='cancelled')line(data.preview?'Testmodus: keine Storno-E-Mail':('Storno: '+(order.cancellation_number||'kein Beleg / ausstehend')+' · '+(order.cancellation_sent?'E-Mail versendet':'E-Mail ausstehend')));
+          if(order.status==='pending'||order.status==='paid'||(order.status==='cancelled'&&!data.preview&&!order.cancellation_sent)){
             const actions=order.status==='pending'?[['paid','Barzahlung bestätigen'],['cancelled','Stornieren und Bestand freigeben']]:[];
-            if(!order.invoice_sent||!order.customer_sent||!order.internal_sent)actions.push(['retry','E-Mail-Versand erneut prüfen']);
+            if(order.status==='cancelled')actions.push(['retry-cancellation','Storno-E-Mail erneut prüfen']);
+            else if(!order.invoice_sent||!order.customer_sent||!order.internal_sent)actions.push(['retry','E-Mail-Versand erneut prüfen']);
             for(const [action,label] of actions){
               const button=document.createElement('button');button.type='button';button.textContent=label;
               button.onclick=async()=>{
