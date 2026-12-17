@@ -142,6 +142,10 @@ async function createStripeCoupon(stripeSecretKey, voucher) {
 }
 
 export default async function handler(req, res) {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'feat/review-email-invitations' &&
+      (!process.env.PAYPAL_TEST_DATABASE_URL || process.env.DATABASE_URL !== process.env.PAYPAL_TEST_DATABASE_URL)) {
+    return res.status(503).json({error:"Die isolierte Testdatenbank ist noch nicht eingerichtet."});
+  }
   if (req.query?.provider === 'paypal') return paypalCheckout(req, res);
   if (process.env.VERCEL_ENV === "preview" && !/^(sk|rk)_test_/.test(process.env.STRIPE_TEST_SECRET_KEY || "")) {
     return res.status(503).json({error:"Stripe-Testmodus ist nicht sicher eingerichtet."});
@@ -502,7 +506,11 @@ export default async function handler(req, res) {
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("expires_at", String(Math.floor(Date.now() / 1000) + 31 * 60));
-    params.set("success_url", `${origin}/?checkout=success#shop`);
+    // The review capability is separate from the Stripe Session ID. Only its
+    // hash is stored with Stripe; it grants consent for this paid order only.
+    const reviewToken = crypto.randomBytes(32).toString("hex");
+    params.set("metadata[dragemor_review_token_hash]", crypto.createHash("sha256").update(reviewToken).digest("hex"));
+    params.set("success_url", `${origin}/?checkout=success&reviewSession={CHECKOUT_SESSION_ID}#shop&reviewToken=${reviewToken}`);
 
     const cancelQuery = new URLSearchParams({ checkout: "cancel", stockReservation: stockClaimId });
     if (voucherReservation?.token) {

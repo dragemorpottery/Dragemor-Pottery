@@ -43,6 +43,10 @@
     {
       "source": "/lederarmbaender",
       "destination": "/api/products?overview=1&category=lederarmbaender"
+    },
+    {
+      "source": "/api/review-reminder",
+      "destination": "/api/send?reviewCron=1"
     }
   ],
   "functions": {
@@ -53,6 +57,15 @@
     "api/stripe-webhook.js": {
       "maxDuration": 60,
       "includeFiles": "bilder/logo.png"
+    },
+    "api/send.js": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/review-reminder",
+      "schedule": "0 8 * * *"
+    }
+  ]
 }
