@@ -8011,6 +8011,17 @@ document.getElementById('review-invite-form').addEventListener('submit',async e=
     status.textContent=result.preview?'Testeinwilligung gespeichert. Es wird keine E-Mail verschickt.':'Vielen Dank! Du erhältst etwa 14 Tage nach deiner Zahlung einmalig deinen persönlichen Bewertungslink.';
   }catch(err){status.textContent=err.message;button.disabled=false;}
 });
+if(new URLSearchParams(location.search).get('reviewDemo')==='1'){
+  fetch('/api/send?reviews=1',{cache:'no-store'}).then(r=>r.json()).then(data=>{
+    if(!data.preview)return;
+    const overlay=document.getElementById('orderSuccessOverlay');
+    document.getElementById('orderSuccessTitle').textContent='Test: Vielen Dank für deine Bestellung ♡';
+    overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');
+    overlay.style.setProperty('z-index','2147483647','important');
+    document.body.style.overflow='hidden';
+    window.showReviewInvitation({provider:'demo'});
+  }).catch(()=>{});
+}
 function closeOrderSuccess(){
   const overlay=document.getElementById('orderSuccessOverlay');
   if(overlay){
