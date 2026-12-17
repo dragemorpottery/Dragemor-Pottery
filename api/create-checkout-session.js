@@ -506,7 +506,11 @@ export default async function handler(req, res) {
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("expires_at", String(Math.floor(Date.now() / 1000) + 31 * 60));
-    params.set("success_url", `${origin}/?checkout=success&reviewSession={CHECKOUT_SESSION_ID}#shop`);
+    // The review capability is separate from the Stripe Session ID. Only its
+    // hash is stored with Stripe; it grants consent for this paid order only.
+    const reviewToken = crypto.randomBytes(32).toString("hex");
+    params.set("metadata[dragemor_review_token_hash]", crypto.createHash("sha256").update(reviewToken).digest("hex"));
+    params.set("success_url", `${origin}/?checkout=success&reviewSession={CHECKOUT_SESSION_ID}#shop&reviewToken=${reviewToken}`);
 
     const cancelQuery = new URLSearchParams({ checkout: "cancel", stockReservation: stockClaimId });
     if (voucherReservation?.token) {
