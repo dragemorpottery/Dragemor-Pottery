@@ -7989,9 +7989,15 @@ openProduct = function(type,index,pushHistory=true){
 </style>
 <script>
 let reviewInvitationProof = null;
-window.showReviewInvitation = function(proof){
+window.showReviewInvitation = async function(proof){
   if (!proof || reviewInvitationProof) return;
+  try {
+    const response=await fetch('/api/send?reviewEmailAvailability=1',{cache:'no-store'});
+    if(!response.ok||!(await response.json()).enabled)return;
+  }catch(_){return;}
+  if(!document.getElementById('orderSuccessOverlay').classList.contains('active')||reviewInvitationProof)return;
   reviewInvitationProof=proof;
+  const form=document.getElementById('review-invite-form');form.reset();form.hidden=false;form.querySelector('button').disabled=false;document.getElementById('review-email-status').textContent='';
   document.getElementById('review-invite-panel').hidden=false;
   const email=document.getElementById('review-email-confirm');
   email.required=proof.provider!=='demo';
@@ -8023,6 +8029,8 @@ if(new URLSearchParams(location.search).get('reviewDemo')==='1'){
   }).catch(()=>{});
 }
 function closeOrderSuccess(){
+  reviewInvitationProof=null;window.dragemorReviewSession=null;
+  document.getElementById('review-invite-panel').hidden=true;
   const overlay=document.getElementById('orderSuccessOverlay');
   if(overlay){
     overlay.classList.remove('active');
