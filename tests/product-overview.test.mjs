@@ -38,7 +38,9 @@ test('overview serves crawlable current products without JavaScript and excludes
     assert.match(res.body, /18,00\s*€/);
     assert.match(res.body, /src="\/bilder\/Keramik04.jpg"/);
     assert.match(res.body, /rel="canonical" href="https:\/\/www.dragemor-pottery.de\/produkte"/);
-    assert.doesNotMatch(res.body, /<script|produkt-sold|produkt-deleted|produkt-no-/);
+    // The static favourites/cart helper is intentional; reject any other executable markup.
+    assert.match(res.body, /<script src="\/guest-shop\.js" defer><\/script>/);
+    assert.doesNotMatch(res.body.replace('<script src="/guest-shop.js" defer></script>', ''), /<script|produkt-sold|produkt-deleted|produkt-no-/);
     // A later sale must disappear from the next server response.
     await db.exec("UPDATE products SET status='sold' WHERE product_id='produkt-new'");
     const afterSale = response();

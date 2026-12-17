@@ -68,9 +68,10 @@
   window.preparePayPalExpress = prepareConfig;
   window.isPayPalExpressAvailable = () => enabled;
   window.isPayPalCheckoutBusy = () => loading || busy || !!pending || unmatchedReturn;
-  function success(delivery) {
+  function success(delivery, pickupWhatsApp) {
     const completed = pending;
     if(typeof setOrderDeliveryNote==='function')setOrderDeliveryNote(delivery || completed?.delivery);
+    window.showPickupWhatsApp?.(pickupWhatsApp);
     if (!completed) return;
     setPending(null);
     window.showReviewInvitation?.({provider:'paypal',orderId:completed.orderId,token:completed.token});
@@ -108,7 +109,7 @@
       const orderId = pending.orderId;
       const result = await request({ action, orderId, token: pending.token });
       if (result.status === 'paid') {
-        success(result.delivery); notifyOtherTab(orderId);
+        success(result.delivery, result.pickupWhatsApp); notifyOtherTab(orderId);
       } else if (result.status === 'cancelled') {
         setPending(null); notifyOtherTab(orderId);
         message('PayPal-Zahlung abgebrochen. Deine Artikel bleiben im Warenkorb.');

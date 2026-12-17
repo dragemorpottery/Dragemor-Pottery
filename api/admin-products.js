@@ -1,3 +1,4 @@
+import { cashPreviewSafe, ensureCashTables, fulfillCash, changeCashStatus, fulfillCashCancellation } from '../lib/cash-pickup.js';
 import { marketHandler } from '../lib/market.js';
 import crypto from "crypto";
 
@@ -145,6 +146,36 @@ export default async function handler(req, res) {
     const sql = neon(databaseUrl);
 
     if (req.query?.resource === "market") return await marketHandler(req, res, sql);
+
+    if(req.query?.resource==='cash-pickup'){
+      if(!cashPreviewSafe())return res.status(503).json({error:'Testdatenbank nicht isoliert.'});
+      await ensureCashTables(sql);
+      if(req.method==='GET'){
+        const orders=await sql`SELECT id,status,session,items,invoice_number,customer_sent,invoice_sent,internal_sent,cancellation_number,cancellation_sent,created_at FROM cash_pickup_orders ORDER BY created_at DESC LIMIT 200`;
+        return res.status(200).json({orders,preview:process.env.VERCEL_ENV==='preview'});
+      }
+      if(req.method==='POST'){
+        const {id,action}=req.body||{};
+        if(action==='retry')return res.status(200).json({ok:await fulfillCash(sql,id,{preview:process.env.VERCEL_ENV==='preview'})});
+        if(action==='paid'||action==='cancelled'||action==='retry-cancellation'){
+          if(action!=='retry-cancellation')await changeCashStatus(sql,id,action);
+          if(action!=='paid'){
+            let sent=false;
+            try{sent=await fulfillCashCancellation(sql,id,{preview:process.env.VERCEL_ENV==='preview'});}catch(e){console.error('Cash cancellation fulfillment',id,e.message);}
+            return res.status(200).json({ok:true,cancellationSent:sent});
+          }
+          return res.status(200).json({ok:true});
+        }
+      }
+      return res.status(400).json({error:'Ungültige Anfrage.'});
+    }
+    if(req.method==='POST'&&req.body?.product_id){
+      const table=await sql`SELECT to_regclass('public.cash_pickup_orders') AS relation`;
+      if(table[0]?.relation){
+        const pending=await sql`SELECT id FROM cash_pickup_orders WHERE status='pending' AND ${req.body.product_id}=ANY(product_ids) LIMIT 1`;
+        if(pending.length)return res.status(409).json({error:'Dieses Stück gehört zu einer offenen Abholbestellung. Bitte bearbeite zuerst die Bestellung.'});
+      }
+    }
 
     // ===== GUTSCHEINE =====
     if (req.method === "GET" && req.query?.resource === "vouchers") {
@@ -473,8 +504,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Methode nicht erlaubt." });
   } catch (error) {
     console.error("Admin-Produkte/Gutscheine Fehler:", error);
-    return res.status(500).json({
-      error: "Produkte oder Gutscheine konnten nicht verarbeitet werden."
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : "Produkte oder Gutscheine konnten nicht verarbeitet werden."
     });
   }
 }

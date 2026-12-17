@@ -1,8 +1,9 @@
+import { cashCheckout } from '../lib/cash-pickup.js';
 import { reserveStripeStock, releaseStripeStock } from '../lib/checkout-stock.js';
 import { ensureVoucherTables } from '../lib/vouchers.js';
 import { paypalCheckout } from '../lib/paypal.js';
 import crypto from "crypto";
-import { deliveryMethod, shippingCents, applyStripeDelivery } from '../lib/delivery.js';
+import { deliveryMethod, shippingCents, applyStripeDelivery, pickupWhatsApp } from '../lib/delivery.js';
 
 // The original legacy catalog is retained for items which have NEVER been
 // managed in Neon. A formerly managed item must have an active DB row.
@@ -147,12 +148,28 @@ export default async function handler(req, res) {
       (!process.env.PAYPAL_TEST_DATABASE_URL || process.env.DATABASE_URL !== process.env.PAYPAL_TEST_DATABASE_URL)) {
     return res.status(503).json({error:"Die isolierte Testdatenbank ist noch nicht eingerichtet."});
   }
+  if (req.query?.provider === 'cash') return cashCheckout(req,res);
   if (req.query?.provider === 'paypal') return paypalCheckout(req, res);
   if (process.env.VERCEL_ENV === "preview" && !/^(sk|rk)_test_/.test(process.env.STRIPE_TEST_SECRET_KEY || "")) {
     return res.status(503).json({error:"Stripe-Testmodus ist nicht sicher eingerichtet."});
   }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Methode nicht erlaubt." });
+  }
+
+  if(req.body?.action==='pickup-contact'){
+    res.setHeader('Cache-Control','private, no-store');
+    const {session:id,token}=req.body;
+    const sandbox=process.env.VERCEL_ENV==='preview';
+    if(req.headers.origin!=='https://'+req.headers.host || typeof id!=='string' || !(sandbox?/^cs_test_[A-Za-z0-9_]+$/:/^cs_live_[A-Za-z0-9_]+$/).test(id) || typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return res.status(403).json({error:'Ungültige Bestellung.'});
+    const key=sandbox?process.env.STRIPE_TEST_SECRET_KEY:process.env.STRIPE_SECRET_KEY;
+    if(!key)return res.status(503).json({error:'Bestellung kann noch nicht überprüft werden.'});
+    try{
+      const session=await getStripeCheckoutSession(key,id);
+      const hash=crypto.createHash('sha256').update(token).digest('hex');
+      if(session?.id!==id||session.livemode===sandbox||session.payment_status!=='paid'||session.metadata?.dragemor_delivery!=='pickup'||session.metadata?.dragemor_review_token_hash!==hash)return res.status(403).json({error:'Bestellung nicht bestätigt.'});
+      return res.status(200).json({pickupWhatsApp:pickupWhatsApp(id)});
+    }catch(_){return res.status(503).json({error:'Bestellung kann noch nicht überprüft werden.'});}
   }
 
   if (!process.env.DATABASE_URL) {
