@@ -5644,7 +5644,7 @@ section,
             <h3>6. Bestellungen, Zahlung und Rechnungen</h3>
             <p>
                 Zur Abwicklung von Bestellungen verarbeite ich die hierfür erforderlichen Bestell-, Kontakt-,
-                Liefer- und Rechnungsdaten. Die Zahlungsabwicklung erfolgt über Stripe. Dabei werden die für die
+                Liefer- und Rechnungsdaten. Bei Online-Zahlung über Stripe werden die für die
                 Zahlung notwendigen Daten an Stripe und – abhängig von der gewählten Zahlungsmethode – an weitere
                 im Checkout angezeigte Zahlungsdienstleister übermittelt. Zahlungsdaten wie vollständige
                 Karteninformationen werden nicht von mir selbst gespeichert.
@@ -5658,6 +5658,35 @@ section,
             <p>
                 Bestell- und Rechnungsdaten werden außerdem verarbeitet, soweit dies zur Vertragserfüllung sowie
                 zur Erfüllung gesetzlicher handels- und steuerrechtlicher Aufbewahrungspflichten erforderlich ist.
+            </p>
+
+            <h3>Selbstabholung mit Barzahlung – E-Mail-Bestätigung</h3>
+            <p>
+                Wenn du Barzahlung bei Selbstabholung auswählst, bestätigst du vor der verbindlichen Bestellung deine E-Mail-Adresse
+                durch einen sechsstelligen Code. Dafür werden die E-Mail-Adresse und der Code zum Versand an den E-Mail-Dienst Resend
+                übermittelt. Ein kryptografischer Prüfwert für Code und Bestelldaten sowie pseudonymisierte Prüfwerte der E-Mail- und IP-Adresse
+                werden in meiner Datenbank bei Neon gespeichert, um Missbrauch und übermäßige Code-Anfragen zu begrenzen. Der Code ist
+                15 Minuten gültig. Abgelaufene Prüfeinträge und Anfragelimits werden bei nachfolgenden Code-Anfragen nach kurzer Frist bereinigt.
+                Die Verarbeitung dient der Durchführung deiner Bestellung und dem Schutz meiner Unikate vor missbräuchlichen Bestellungen
+                (Art. 6 Abs. 1 lit. b und f DSGVO).
+            </p>
+            <h3>Abholtermin über WhatsApp</h3>
+            <p>
+                Nach einer bestätigten Bestellung mit Selbstabholung kannst du über einen freiwilligen Link einen Abholtermin
+                per WhatsApp vereinbaren. Der Link öffnet WhatsApp mit einem vorbereiteten Nachrichtentext und deiner Bestellreferenz.
+                Erst wenn du den Link anklickst, wird der externe Dienst aufgerufen; beim Aufruf können die Bestellreferenz und technische
+                Verbindungsdaten an WhatsApp übermittelt werden. Die Nachricht wird nicht automatisch abgesendet.
+                Wenn du mir dort schreibst, verarbeite ich deine Telefonnummer, gegebenenfalls deinen Profilnamen und den Gesprächsinhalt,
+                soweit dies für die Terminabsprache und Bestellabwicklung erforderlich ist (Art. 6 Abs. 1 lit. b DSGVO).
+                Bestellbezogene Nachrichten bewahre ich nur so lange auf, wie dies für die Abwicklung oder gesetzliche Pflichten erforderlich ist.
+            </p>
+            <p>
+                Für den WhatsApp-Dienst im Europäischen Wirtschaftsraum ist WhatsApp Ireland Limited, Dublin, Irland, verantwortlich.
+                WhatsApp verarbeitet möglicherweise Daten auch außerhalb des EWR, etwa in den USA. Informationen zu dieser Verarbeitung,
+                zu den eingesetzten Garantien für Drittlandübermittlungen und zu deinen Rechten findest du in der
+                <a href="https://www.whatsapp.com/legal/privacy-policy-eea?l=de" target="_blank" rel="noopener noreferrer">Datenschutzrichtlinie von WhatsApp</a>.
+                Wenn du WhatsApp nicht verwenden möchtest, kannst du den Abholtermin auch per E-Mail an
+                <a href="mailto:kontakt@dragemor-pottery.de">kontakt@dragemor-pottery.de</a> vereinbaren.
             </p>
 
             <h3>7. Technisch notwendige Cookies und lokale Speicherung</h3>
@@ -5706,7 +5735,7 @@ section,
             </p>
 
             <h3>13. Stand</h3>
-            <p>Stand dieser Datenschutzerklärung: Oktober 2026.</p>
+            <p>Stand dieser Datenschutzerklärung: Dezember 2026.</p>
         </div>
     </div>
 </section>
