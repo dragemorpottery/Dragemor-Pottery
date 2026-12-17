@@ -24,7 +24,8 @@ test('review invitation workflow uses the correct invoice, keeps tests isolated 
     await db.exec("CREATE TABLE invoices (id BIGSERIAL PRIMARY KEY,invoice_number TEXT,stripe_session_id TEXT UNIQUE,customer_email TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()); CREATE TABLE paypal_orders(id TEXT PRIMARY KEY,token_hash TEXT,sandbox BOOLEAN,status TEXT,capture_id TEXT);");
     await ensureReviewConsents(adapter(db));await ensureReviewTable(adapter(db));
   }
-  await live.query("INSERT INTO invoices(invoice_number,stripe_session_id,customer_email) VALUES ('TEST-1','cs_live_fixture','fixture@example.test'),('TEST-2','cs_live_other','other@example.test'),('TEST-PREVIEW','cs_test_fixture','fixture@example.test')");
+  await live.query("INSERT INTO invoices(invoice_number,stripe_session_id,customer_email) VALUES ('TEST-1','cs_live_fixture','fixture@example.test'),('TEST-2','cs_live_other','other@example.test')");
+  await sandbox.query("INSERT INTO invoices(invoice_number,stripe_session_id,customer_email) VALUES ('TEST-PREVIEW','cs_test_fixture','fixture@example.test')");
   const token='a'.repeat(64), ppId='PAYPALTEST123';
   await sandbox.query("INSERT INTO invoices(invoice_number,stripe_session_id,customer_email) VALUES ('PAYPAL-TEST',$1,'fixture@example.test')",['paypal_'+ppId]);
   await sandbox.query("INSERT INTO paypal_orders VALUES ($1,$2,true,'paid','CAPTURETEST123')",[ppId,hash(token)]);
@@ -59,16 +60,18 @@ test('review invitation workflow uses the correct invoice, keeps tests isolated 
   assert.equal((await cron()).data.sent,0);assert.equal(sent.length,0);
   // A test checkout uses only the matching sandbox invoice, never a production consent.
   process.env.VERCEL_ENV='preview';
+  assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture'}))).status,503);
+  process.env.DATABASE_URL='fixture-paypal-test';
   assert.equal((await call(consent(proof))).status,409);
   assert.equal((await call(consent({provider:'stripe',session:'cs_test_fixture'}))).data.preview,true);
   const ppProof={provider:'paypal',orderId:ppId,token};
   assert.equal((await call(consent({...ppProof,token:'b'.repeat(64)}))).status,409);
   assert.equal((await call(consent(ppProof))).data.preview,true);
   assert.equal((await call(consent(ppProof))).status,200);
-  assert.equal((await sandbox.query("SELECT count(*)::int AS n FROM review_email_consents WHERE scope='preview'")).rows[0].n,1);
+  assert.equal((await sandbox.query("SELECT count(*)::int AS n FROM review_email_consents WHERE scope='preview'")).rows[0].n,2);
   assert.equal((await cron()).data.enabled,false);assert.equal(sent.length,0);
   // The due job checks the paid state and tolerates repeated or competing runs.
-  process.env.VERCEL_ENV='production';
+  process.env.VERCEL_ENV='production';process.env.DATABASE_URL='fixture-live';
   assert.equal((await call({}, {reviewCron:'1'},{},'GET')).status,401);
   await live.query("UPDATE review_email_consents SET due_at=NOW()-INTERVAL '1 second' WHERE scope='production'");
   const outcomes=await Promise.all([cron(),cron()]);
