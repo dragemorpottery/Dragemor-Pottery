@@ -6057,6 +6057,9 @@ section,
     let deletedProductIds = new Set(retiredLegacyIds);
     let catalogSyncSucceeded = false;
 
+function isInternalCheckoutTest(product) {
+    return String(product?.id || '').startsWith('sandbox-live-checkout-');
+}
 function isDragemorGiftSet(product) {
     return /geschenk\s*set|(?:^|[\s–-])set(?:[\s–-]|$)|keramikset|tassenset/i.test(String(product?.name || ""));
 }
@@ -6064,7 +6067,7 @@ function renderDragemorWorldPhotos() {
     document.querySelectorAll("#schatzwelten .dp-world-card[data-world]").forEach(card => {
         const key = card.dataset.world;
         const source = key === "Weihnachtswerkstatt" ? shopProducts.weihnachten : shopProducts.keramik;
-        const eligible = (source || []).filter(p => p.available === true && !p.reserved && p.images?.length &&
+        const eligible = (source || []).filter(p => !isInternalCheckoutTest(p) && p.available === true && !p.reserved && p.images?.length &&
             (key === "Weihnachtswerkstatt" || (key === "Geschenksets" ? isDragemorGiftSet(p) :
                 p.category ? p.category === key : getCeramicCategories(p).includes(key))));
         const chosen = eligible.find(p => p.id === card.dataset.preferred) || eligible[0];
@@ -6078,7 +6081,7 @@ function renderHomeAvailableProducts(records) {
     const grid = document.getElementById("home-available-products");
     if (!grid) return;
     const availableById = new Map((shopProducts.keramik || [])
-        .filter(p => p.available === true && !p.reserved && p.images?.length)
+        .filter(p => !isInternalCheckoutTest(p) && p.available === true && !p.reserved && p.images?.length)
         .map(p => [p.id, p]));
     const candidates = records
         .filter(record => record.status === "available" && record.reserved !== true)
@@ -7229,7 +7232,7 @@ function renderCeramicCategory(category){
         ? [product.category]
         : getCeramicCategories(product)
 })) 
-        .filter(x => category === "Geschenksets" ? isDragemorGiftSet(x.product) : x.categories.includes(category));
+        .filter(x => !isInternalCheckoutTest(x.product) && (category === "Geschenksets" ? isDragemorGiftSet(x.product) : x.categories.includes(category)));
 
     entries.forEach(({product,index}, position)=>{
         if (deletedProductIds.has(product.id)) return;
@@ -7272,7 +7275,7 @@ function renderAllCeramics(pushHistory = true){
         return;
     }
     shopProducts.keramik.forEach((product,index)=>{
-        if (!catalogSyncSucceeded || deletedProductIds.has(product.id)) return;
+        if (!catalogSyncSucceeded || deletedProductIds.has(product.id) || isInternalCheckoutTest(product)) return;
         const card = document.createElement("article");
         card.className = "collection-grid-item product-card";
         if (product.available === false) card.classList.add("coming-soon");
