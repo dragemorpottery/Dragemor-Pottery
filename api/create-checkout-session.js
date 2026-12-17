@@ -2,6 +2,7 @@ import { reserveStripeStock, releaseStripeStock } from '../lib/checkout-stock.js
 import { ensureVoucherTables } from '../lib/vouchers.js';
 import { paypalCheckout } from '../lib/paypal.js';
 import crypto from "crypto";
+import { deliveryMethod, shippingCents, applyStripeDelivery } from '../lib/delivery.js';
 
 // The original legacy catalog is retained for items which have NEVER been
 // managed in Neon. A formerly managed item must have an active DB row.
@@ -170,6 +171,8 @@ export default async function handler(req, res) {
   }
 
   const action = String(req.body?.action || "");
+  let delivery;
+  try { delivery = deliveryMethod(req.body?.delivery); } catch (e) { return res.status(400).json({error:e.message}); }
 
   if (action === "check-voucher") {
     const voucher = await findVoucher(sql, req.body?.voucherCode);
@@ -216,8 +219,9 @@ export default async function handler(req, res) {
           const sameProducts =
             !requestIds.length ||
             existingSession?.metadata?.dragemor_product_ids === requestIds.join(",");
+          const sameDelivery = existingSession?.metadata?.dragemor_delivery === delivery;
 
-          if (sameProducts) {
+          if (sameProducts && sameDelivery) {
             return res.status(200).json({
               valid: true,
               code: voucher.code,
@@ -225,7 +229,8 @@ export default async function handler(req, res) {
               initialValue: Number(voucher.initial_value),
               reserved: true,
               checkoutUrl: existingSession.url,
-              checkoutExpiresAt: existingSession.expires_at
+              checkoutExpiresAt: existingSession.expires_at,
+              stockReservation: (await sql`SELECT id FROM stripe_stock_claims WHERE session_id = ${existingSession.id} AND status = 'active'`)[0]?.id
             });
           }
 
@@ -374,6 +379,7 @@ export default async function handler(req, res) {
   }
 
   const subtotal = selected.reduce((sum, item) => sum + item.product.amount, 0);
+  const shipping = shippingCents(subtotal, delivery);
   const voucherInput = String(req.body?.voucherCode || "").trim();
   let voucherReservation = null;
 
@@ -414,7 +420,10 @@ export default async function handler(req, res) {
         );
 
         const sameProducts =
-          existingSession?.metadata?.dragemor_product_ids === ids.join(",");
+          existingSession?.metadata?.dragemor_product_ids === ids.join(",") &&
+          existingSession?.metadata?.dragemor_delivery === delivery &&
+          existingSession?.amount_subtotal === subtotal &&
+          (existingSession?.total_details?.amount_shipping || 0) === shipping;
 
         if (
           existingSession?.status === "open" &&
@@ -424,6 +433,7 @@ export default async function handler(req, res) {
           return res.status(200).json({
             url: existingSession.url,
             expiresAt: existingSession.expires_at,
+            stockReservation: (await sql`SELECT id FROM stripe_stock_claims WHERE session_id = ${existingSession.id} AND status = 'active'`)[0]?.id,
             reused: true
           });
         }
@@ -510,7 +520,7 @@ export default async function handler(req, res) {
     // hash is stored with Stripe; it grants consent for this paid order only.
     const reviewToken = crypto.randomBytes(32).toString("hex");
     params.set("metadata[dragemor_review_token_hash]", crypto.createHash("sha256").update(reviewToken).digest("hex"));
-    params.set("success_url", `${origin}/?checkout=success&reviewSession={CHECKOUT_SESSION_ID}#shop&reviewToken=${reviewToken}`);
+    params.set("success_url", `${origin}/?checkout=success&delivery=${delivery}&reviewSession={CHECKOUT_SESSION_ID}#shop&reviewToken=${reviewToken}`);
 
     const cancelQuery = new URLSearchParams({ checkout: "cancel", stockReservation: stockClaimId });
     if (voucherReservation?.token) {
@@ -519,12 +529,7 @@ export default async function handler(req, res) {
     }
     params.set("cancel_url", `${origin}/?${cancelQuery.toString()}#shop`);
 
-    params.set("billing_address_collection", "auto");
-    params.set("shipping_address_collection[allowed_countries][0]", "DE");
-    params.set("shipping_options[0][shipping_rate_data][type]", "fixed_amount");
-    params.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", "699");
-    params.set("shipping_options[0][shipping_rate_data][fixed_amount][currency]", "eur");
-    params.set("shipping_options[0][shipping_rate_data][display_name]", "DHL Paket – versicherter Versand");
+    applyStripeDelivery(params, subtotal, delivery);
     params.set("customer_creation", "always");
     // WICHTIG: Stripe erlaubt `allow_promotion_codes` und `discounts`
     // nicht gleichzeitig – auch nicht mit `allow_promotion_codes=false`.

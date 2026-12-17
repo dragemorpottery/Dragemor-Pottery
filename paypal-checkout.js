@@ -49,6 +49,7 @@
     buttons.style.pointerEvents = busy || unavailable || pending ? 'none' : '';
     buttons.style.opacity = busy || unavailable || pending ? '.5' : '';
     window.updateExpressBuyButton?.();
+    if(typeof lockCartDelivery==='function')lockCartDelivery();
   }
   window.refreshPayPalCheckout = function (disabled) {
     unavailable = !!disabled;
@@ -67,8 +68,9 @@
   window.preparePayPalExpress = prepareConfig;
   window.isPayPalExpressAvailable = () => enabled;
   window.isPayPalCheckoutBusy = () => loading || busy || !!pending || unmatchedReturn;
-  function success() {
+  function success(delivery) {
     const completed = pending;
+    if(typeof setOrderDeliveryNote==='function')setOrderDeliveryNote(delivery || completed?.delivery);
     if (!completed) return;
     setPending(null);
     window.showReviewInvitation?.({provider:'paypal',orderId:completed.orderId,token:completed.token});
@@ -106,7 +108,7 @@
       const orderId = pending.orderId;
       const result = await request({ action, orderId, token: pending.token });
       if (result.status === 'paid') {
-        success(); notifyOtherTab(orderId);
+        success(result.delivery); notifyOtherTab(orderId);
       } else if (result.status === 'cancelled') {
         setPending(null); notifyOtherTab(orderId);
         message('PayPal-Zahlung abgebrochen. Deine Artikel bleiben im Warenkorb.');
@@ -134,6 +136,14 @@
   async function beginPayPalCheckout() {
     if (loading || busy || unavailable || pending || unmatchedReturn) return;
     if (window.isStripeCheckoutActive?.()) { message('Ein Bezahlvorgang ist bereits offen.'); return; }
+    const delivery=typeof currentDeliveryMethod==='function'?currentDeliveryMethod():'shipping';
+    let billing;
+    if(delivery==='pickup'){
+      const fields=document.getElementById('paypalPickupBilling');
+      if(fields.hidden){fields.hidden=false;fields.scrollIntoView({block:'nearest',behavior:'smooth'});document.getElementById('pickupName').focus();message('Bitte gib deine Rechnungsanschrift ein und tippe anschließend erneut auf „Mit PayPal bezahlen“.');return;}
+      billing={name:document.getElementById('pickupName').value.trim(),line1:document.getElementById('pickupStreet').value.trim(),postal_code:document.getElementById('pickupPostcode').value.trim(),city:document.getElementById('pickupCity').value.trim()};
+      if(!billing.name||!billing.line1||!/^\d{5}$/.test(billing.postal_code)||!billing.city){message('Bitte vervollständige deine Rechnungsanschrift.');return;}
+    }
     loading = true; refresh();
     window.DragemorCheckoutLoader?.show('Deine Bestellung wird vorbereitet …');
     message('PayPal wird geöffnet …');
@@ -148,9 +158,9 @@
       sessionStorage.removeItem(probe);
       const items = dragemorCart.map(i => ({ id: i.id }));
       const voucherCode = dragemorVoucher?.code || '';
-      const result = await request({ action: 'create', items, voucherCode });
+      const result = await request({ action: 'create', items, voucherCode, delivery, ...(billing?{billing}:{}) });
       if (!result.orderId || !result.token) throw new Error('PayPal hat keine gültige Zahlungssitzung geliefert.');
-      setPending({ orderId: result.orderId, token: result.token, items, voucherCode });
+      setPending({ orderId: result.orderId, token: result.token, items, voucherCode, delivery });
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
       if (saved?.orderId !== pending.orderId || saved?.token !== pending.token) throw new Error('Der Browser konnte die Zahlungssitzung nicht speichern. Bitte den offenen Vorgang abbrechen.');
       const approvalUrl = validApprovalUrl(result.approvalUrl);
