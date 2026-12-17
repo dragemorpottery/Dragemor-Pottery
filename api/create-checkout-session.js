@@ -142,6 +142,10 @@ async function createStripeCoupon(stripeSecretKey, voucher) {
 }
 
 export default async function handler(req, res) {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'feat/review-email-invitations' &&
+      (!process.env.PAYPAL_TEST_DATABASE_URL || process.env.DATABASE_URL !== process.env.PAYPAL_TEST_DATABASE_URL)) {
+    return res.status(503).json({error:"Die isolierte Testdatenbank ist noch nicht eingerichtet."});
+  }
   if (req.query?.provider === 'paypal') return paypalCheckout(req, res);
   if (process.env.VERCEL_ENV === "preview" && !/^(sk|rk)_test_/.test(process.env.STRIPE_TEST_SECRET_KEY || "")) {
     return res.status(503).json({error:"Stripe-Testmodus ist nicht sicher eingerichtet."});
