@@ -146,8 +146,11 @@
     const anchor=document.getElementById('cancelStripeCheckout');
     if(!anchor||document.getElementById('cashPickup'))return;
     anchor.insertAdjacentHTML('beforebegin',`    <div id="cashPickup" hidden>
-      <button id="cashPickupChoose" type="button" class="cart-checkout">Barzahlung bei Abholung</button>
-      <form id="cashPickupForm" hidden>
+      <button id="cashPickupChoose" type="button" class="cart-checkout" aria-haspopup="dialog" aria-controls="cashPickupDialog">Barzahlung bei Abholung</button>
+      <dialog id="cashPickupDialog" aria-labelledby="cashPickupTitle">
+        <div class="cash-dialog-header"><h2 id="cashPickupTitle">Barzahlung bei Abholung</h2><button id="cashPickupClose" type="button" aria-label="Abholformular schließen">×</button></div>
+        <p id="cashPickupTotal"></p>
+        <form id="cashPickupForm">
         <fieldset class="dp-pickup-billing" id="cashPickupFields">
           <legend>Rechnungsanschrift</legend>
           <p>Du bezahlst erst bei der vereinbarten Abholung in Tielen. Kein Versand.</p>
@@ -160,18 +163,44 @@
           <button id="cashPickupSubmit" type="submit" class="cart-checkout">Zahlungspflichtig bestellen</button>
         </fieldset>
       </form>
-      <p class="cart-note" id="cashPickupStatus" role="status"></p>
+      <p class="cart-note" id="cashPickupStatus" role="status" aria-live="polite"></p>
+      </dialog>
+      <p class="cart-note" id="cashPickupNotice" role="status"></p>
     </div>
 `);
-    const cash=document.getElementById('cashPickup'),form=document.getElementById('cashPickupForm');
+    const dialog=document.getElementById('cashPickupDialog'),form=document.getElementById('cashPickupForm');
     // Explicit display override for hidden containers, independent of shop styles.
-    const style=document.createElement('style');style.textContent='#cashPickup[hidden],#cashPickupForm[hidden]{display:none!important}';document.head.append(style);
-    document.getElementById('cashPickupChoose').addEventListener('click',()=>{form.hidden=false;document.getElementById('cashName').focus();});
+    const style=document.createElement('style');style.textContent=`
+      #cashPickup[hidden],#cashPickupDialog:not([open]){display:none!important}
+      #cashPickupDialog{position:fixed;inset:0;margin:auto!important;box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #aeb8a7;border-radius:20px;padding:18px;background:#f8f6ef;color:#354333;box-shadow:0 12px 48px #17281944}
+      #cashPickupDialog::backdrop{background:rgba(18,25,17,.68)}
+      #cashPickupDialog .cash-dialog-header{display:flex;align-items:center;gap:12px;justify-content:space-between}
+      #cashPickupDialog .cash-dialog-header h2{font-size:1.28rem;margin:0;color:#354333}
+      #cashPickupDialog #cashPickupClose{width:44px;height:44px;min-width:44px;padding:0;border:1px solid #aeb8a7;border-radius:50%;background:#fff;color:#354333;font-size:1.5rem;cursor:pointer}
+      #cashPickupDialog #cashPickupTotal{font-weight:600;margin:12px 0}
+      #cashPickupDialog #cashPickupStatus{margin:8px 0;color:#354333;font-size:.9rem;line-height:1.5}
+      #cashPickupDialog #cashPickupStatus:empty{display:none}
+      #cashPickupDialog input{font-size:16px!important;box-sizing:border-box}
+      @media(max-width:600px){#cashPickupDialog{padding:14px;max-height:calc(100dvh - 16px)}}
+    `;document.head.append(style);
+    const choose=document.getElementById('cashPickupChoose'),close=document.getElementById('cashPickupClose');
+    choose.addEventListener('click',()=>{
+      if(choose.disabled||currentDeliveryMethod()!=='pickup')return;
+      document.getElementById('cashPickupTotal').textContent='Gesamtbetrag: '+document.getElementById('cartGrandTotal').textContent+' · vor Ort zu bezahlen';
+      document.getElementById('cashPickupStatus').textContent='';
+      try{if(!dialog.open)dialog.showModal();}catch(e){dialog.setAttribute('open','');}
+      dialog.scrollTop=0;
+      close.focus({preventScroll:true});
+    });
+    function closeCashDialog(){if(!stripeCheckoutStarting&&dialog.open)dialog.close();}
+    close.addEventListener('click',closeCashDialog);
+    dialog.addEventListener('cancel',e=>{if(stripeCheckoutStarting)e.preventDefault();});
+    dialog.addEventListener('close',()=>{if(!choose.disabled&&!choose.closest('[hidden]'))choose.focus({preventScroll:true});});
     form.addEventListener('submit',startCashPickup);
     const originalRender=renderCart;
     renderCart=function(...args){const result=originalRender.apply(this,args);syncCashPickup();return result;};
     const originalSelect=selectCartDelivery;
-    selectCartDelivery=function(...args){form.hidden=true;return originalSelect.apply(this,args);};
+    selectCartDelivery=function(...args){if(dialog.open&&!stripeCheckoutStarting)dialog.close();return originalSelect.apply(this,args);};
     const overlay=document.getElementById('orderSuccessOverlay');
     const originalPayment=overlay?.querySelector('.order-success-card > p:nth-of-type(2)')?.textContent;
     const originalEmail=overlay?.querySelector('.order-success-card > p:nth-of-type(3)')?.textContent;
@@ -191,20 +220,22 @@
   const cashDisabled=checkout.disabled||!!prepared||hasPendingPayPalExpress()||!!window.isPayPalCheckoutBusy?.()||!!dragemorVoucher;
   document.getElementById('cashPickupChoose').disabled=cashDisabled;
   document.getElementById('cashPickupFields').disabled=cashDisabled;
-  document.getElementById('cashPickupStatus').textContent=pickup&&dragemorVoucher?'Für Bestellungen mit Gutschein ist eine Online-Zahlung erforderlich.':'';
-  if(!pickup)document.getElementById('cashPickupForm').hidden=true;
+  document.getElementById('cashPickupNotice').textContent=pickup&&dragemorVoucher?'Für Bestellungen mit Gutschein ist eine Online-Zahlung erforderlich.':'';
+  if(!pickup&&document.getElementById('cashPickupDialog').open)document.getElementById('cashPickupDialog').close();
 
   }
 async function startCashPickup(event){
   event.preventDefault();
   const status=document.getElementById('cashPickupStatus');
-  if(cartDelivery!=='pickup'||stripeCheckoutStarting||document.getElementById('cashPickupChoose').disabled||hasPendingPayPalExpress()||window.isPayPalCheckoutBusy?.()||currentPreparedStripeCheckout(false)||dragemorVoucher)return;
+  if(cartDelivery!=='pickup'||stripeCheckoutStarting||document.getElementById('cashPickupChoose').disabled||hasPendingPayPalExpress()||window.isPayPalCheckoutBusy?.()||currentPreparedStripeCheckout(false)||dragemorVoucher){status.textContent='Die Bestellung ist gerade nicht möglich. Bitte prüfe deinen Warenkorb und die Zahlungsart.';return;}
   const val=id=>document.getElementById(id).value.trim();
   const fingerprint=currentCheckoutFingerprint()+'|'+val('cashEmail').toLowerCase();
   let pending;
   try{pending=JSON.parse(sessionStorage.getItem('dpCashOrder')||'null');}catch(_){}
   if(pending?.fingerprint!==fingerprint){pending={fingerprint,token:crypto.randomUUID()};try{sessionStorage.setItem('dpCashOrder',JSON.stringify(pending));}catch(_){}}
   stripeCheckoutStarting=true;
+  status.textContent='Deine Abholbestellung wird sicher vorbereitet …';
+  document.getElementById('cashPickupClose').disabled=true;
   lockCartDelivery();
   document.getElementById('cashPickupFields').disabled=true;
   document.getElementById('cashPickupChoose').disabled=true;
@@ -219,7 +250,8 @@ async function startCashPickup(event){
     dragemorCart=[];
     closeCart();
     document.getElementById('cashPickupForm').reset();
-    document.getElementById('cashPickupForm').hidden=true;
+    document.getElementById('cashPickupDialog').close();
+    status.textContent='';
     const overlay=document.getElementById('orderSuccessOverlay');
     document.getElementById('orderSuccessTitle').textContent=data.preview?'Test: Vielen Dank für deine Bestellung ♡':'Vielen Dank für deine Bestellung ♡';
     overlay.querySelector('.order-success-card > p:nth-of-type(2)').textContent='Deine Abholbestellung ist eingegangen. Du bezahlst bar bei der vereinbarten Abholung.';
@@ -229,7 +261,7 @@ async function startCashPickup(event){
     overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');overlay.style.setProperty('z-index','2147483647','important');document.body.style.overflow='hidden';
     void refreshShopProductData(true);
   }catch(error){status.textContent=error.message;}
-  finally{stripeCheckoutStarting=false;lockCartDelivery();window.DragemorCheckoutLoader?.hide();const message=status.textContent;renderCart();if(message)status.textContent=message;}
+  finally{stripeCheckoutStarting=false;document.getElementById('cashPickupClose').disabled=false;lockCartDelivery();window.DragemorCheckoutLoader?.hide();const message=status.textContent;renderCart();if(message)status.textContent=message;}
 }
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initCashPickup,{once:true});else initCashPickup();
