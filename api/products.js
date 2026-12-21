@@ -1,4 +1,5 @@
 import { refreshExpiredStripeClaims } from '../lib/checkout-stock.js';
+import { photoIndexFromQuery } from '../lib/product-images.js';
 import { serveProductPage, serveProductSitemap, serveMerchantFeed, serveProductOverview } from '../lib/seo.js';
 
 // Dragemor Pottery: schneller Produktkatalog mit Bildern über dieselbe API.
@@ -7,6 +8,7 @@ import { serveProductPage, serveProductSitemap, serveMerchantFeed, serveProductO
 //   /api/products                 -> Produktliste mit schlanken Bild-URLs
 //   /api/products?id=PRODUKT-ID   -> komplette Produktgalerie
 //   /api/products?image=1&id=PRODUKT-ID -> erstes Bild als Bildantwort
+//   /api/products?image=1&id=PRODUKT-ID&photo=2 -> weiteres Produktfoto
 export default async function handler(req, res) {
   // SEO-Seiten über dieselbe bestehende API ausliefern; unverändertes Katalogverhalten darunter.
   if (req.query?.overview === '1') return serveProductOverview(req, res);
@@ -32,6 +34,9 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Produkt-ID fehlt.' });
   }
 
+  const photoIndex = imageRequest ? photoIndexFromQuery(req.query?.photo) : 0;
+  if (photoIndex === null) return res.status(400).json({ error: 'Ungültige Bildnummer.' });
+
   try {
     const { neon } = await import('@neondatabase/serverless');
     const sql = neon(process.env.DATABASE_URL);
@@ -39,7 +44,7 @@ export default async function handler(req, res) {
     // Einzelnes Vorschaubild als echte Bilddatei statt als riesiges JSON.
     if (imageRequest) {
       const rows = await sql`
-        SELECT to_jsonb(images)->>0 AS preview_image
+        SELECT to_jsonb(images)->>(${photoIndex}::integer) AS preview_image
         FROM products WHERE product_id = ${id}
       `;
       const value = rows[0]?.preview_image;
