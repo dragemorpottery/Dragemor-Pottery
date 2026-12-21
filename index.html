@@ -2104,7 +2104,11 @@
 /* PRODUKTBILD – VOLLBILDANSICHT */
 .lightbox { padding:0; background:rgba(0,0,0,.97); z-index:20000; }
 .lightbox img { width:100vw; height:100vh; max-width:100vw; max-height:100vh; object-fit:contain; border-radius:0; box-shadow:none; }
-.lightbox-close { position:fixed; top:14px; right:18px; z-index:20002; width:48px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(0,0,0,.62); color:#fff; font-size:2.5rem; line-height:1; cursor:pointer; }
+.lightbox-close { position:fixed; top:14px; right:18px; z-index:20002; width:48px; height:48px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.55); border-radius:50%; background:rgba(0,0,0,.72); color:#fff; font-size:2.5rem; line-height:1; cursor:pointer; }
+.lightbox-arrow { position:fixed; top:50%; transform:translateY(-50%); z-index:20002; width:48px; height:48px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.65); border-radius:50%; background:rgba(0,0,0,.72); color:#fff; font:36px/1 Georgia,serif; cursor:pointer; }
+.lightbox-prev {left:max(12px,env(safe-area-inset-left))}.lightbox-next{right:max(12px,env(safe-area-inset-right))}
+.lightbox-count{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20002;background:rgba(0,0,0,.75);color:white;padding:6px 15px;border-radius:20px;margin:0;font:14px/1.5 Arial,sans-serif;pointer-events:none}
+.lightbox [hidden]{display:none!important}.lightbox button:focus-visible{outline:2px solid white;outline-offset:3px}.lightbox img{touch-action:pan-y pinch-zoom}
 
 /* ========================================
    STARTSEITE 2026 – RUHIGER, PRODUKTNAHER HERO
@@ -5929,7 +5933,7 @@ section,
                 <div class="product-gallery-main">
                     <button class="product-image-arrow product-image-prev" type="button" aria-label="Vorheriges Produktfoto" onclick="changeProductImage(-1)" hidden>‹</button>
 
-<img id="product-main-image" src="" alt="" tabindex="0" role="button" aria-label="Produktfoto vergrößern" decoding="async" onclick="openLightbox(this.src)" onkeydown="if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); openLightbox(this.src); }">
+<img id="product-main-image" src="" alt="" tabindex="0" role="button" aria-label="Produktfoto vergrößern" decoding="async" onclick="openProductLightbox()" onkeydown="if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); openProductLightbox(); }">
 
 <button class="product-image-arrow product-image-next" type="button" aria-label="Nächstes Produktfoto" onclick="changeProductImage(1)" hidden>›</button> 
                 </div>
@@ -5978,15 +5982,14 @@ section,
 <div
     class="lightbox"
     id="lightbox"
+    role="dialog" aria-modal="true" aria-label="Vergrößerte Fotoansicht"
     onclick="closeLightbox()"
 >
 
-    <span
-        class="lightbox-close"
-        onclick="closeLightbox()"
-    >
-        &times;
-    </span>
+    <button type="button" class="lightbox-close" aria-label="Fotoansicht schließen" onclick="event.stopPropagation(); closeLightbox()">&times;</button>
+    <button type="button" id="lightbox-prev" class="lightbox-arrow lightbox-prev" aria-label="Vorheriges Produktfoto" onclick="event.stopPropagation(); changeLightboxImage(-1)" hidden>‹</button>
+    <button type="button" id="lightbox-next" class="lightbox-arrow lightbox-next" aria-label="Nächstes Produktfoto" onclick="event.stopPropagation(); changeLightboxImage(1)" hidden>›</button>
+    <p id="lightbox-count" class="lightbox-count" aria-live="polite" hidden></p>
 
 
     <img
@@ -6632,7 +6635,9 @@ function dragemorDisplayName(product) {
         const images = Array.isArray(product?.images) ? product.images.filter(Boolean) : [];
         const multiple = images.length > 1;
         const galleryCount = document.getElementById("product-gallery-count");
-        if (galleryCount) galleryCount.textContent = images.length ? `Foto 1 von ${images.length} · Zum Vergrößern antippen` : "Kein Foto hinterlegt";
+        const selectedIndex = main.dataset.galleryProductId === product?.id ? Math.min(Number(main.dataset.imageIndex || 0), Math.max(0, images.length - 1)) : 0;
+        main.dataset.galleryProductId = product?.id || "";
+        if (galleryCount) galleryCount.textContent = images.length ? `Foto ${selectedIndex + 1} von ${images.length} · Zum Vergrößern antippen` : "Kein Foto hinterlegt";
         document.querySelectorAll("#product-detail .product-image-arrow").forEach(button => {
             button.hidden = !multiple;
         });
@@ -6643,15 +6648,15 @@ function dragemorDisplayName(product) {
             main.alt = "Für dieses Produkt ist noch kein Foto hinterlegt";
             return;
         }
-        main.src = images[0];
-        main.dataset.imageIndex = "0";
+        main.src = images[selectedIndex];
+        main.dataset.imageIndex = String(selectedIndex);
         main.alt = dragemorDisplayName(product);
         images.forEach((src, i) => {
             const button = document.createElement("button");
             button.type = "button";
             button.setAttribute("aria-label", `${dragemorDisplayName(product)} – Foto ${i + 1} von ${images.length} anzeigen`);
-            button.setAttribute("aria-pressed", i === 0 ? "true" : "false");
-            if (i === 0) button.classList.add("active");
+            button.setAttribute("aria-pressed", i === selectedIndex ? "true" : "false");
+            if (i === selectedIndex) button.classList.add("active");
             const thumb = document.createElement("img");
             thumb.src = src;
             thumb.alt = "";
@@ -6670,6 +6675,7 @@ function dragemorDisplayName(product) {
             button.appendChild(thumb);
             thumbs.appendChild(button);
         });
+        syncProductLightbox();
     }
 
     async function loadFullDatabaseGallery(product) {
@@ -6805,8 +6811,8 @@ function changeProductImage(direction) {
     const product = shopProducts[currentCollection]?.find(
         item => item.id === detail?.dataset.productId
     );
-    const images = product?.images;
-    if (!Array.isArray(images) || images.length < 2) return;
+    const images = Array.isArray(product?.images) ? product.images.filter(Boolean) : [];
+    if (images.length < 2) return;
     const main = document.getElementById("product-main-image");
     if (!main) return;
     const current = Number(main.dataset.imageIndex || 0);
@@ -6820,6 +6826,7 @@ function changeProductImage(direction) {
         thumb.classList.toggle("active", selected);
         thumb.setAttribute("aria-pressed", selected ? "true" : "false");
     });
+    syncProductLightbox();
 } 
 
 
@@ -6849,6 +6856,7 @@ function changeProductImage(direction) {
 
     function closeCollection(event) {
         if (event && event.target !== event.currentTarget) return;
+        closeLightbox();
         const modal = document.getElementById("collection-modal");
         const grid = document.getElementById("collection-grid");
         const detail = document.getElementById("product-detail");
@@ -6975,50 +6983,87 @@ if (initialHash.startsWith("#shop-")) document.getElementById("shop-category-hom
        LIGHTBOX
     ======================================== */
 
-    function openLightbox(imageSrc) {
+    var lightboxProductId = null;
+    let lightboxLastFocus = null;
+    let lightboxTouchStart = null;
 
-        const lightbox =
-            document.getElementById("lightbox");
-
-        const image =
-            document.getElementById("lightbox-image");
-
-        image.src = imageSrc;
-
-        lightbox.classList.add("active");
-
-        document.body.style.overflow = "hidden";
+    function syncProductLightbox() {
+        const lightbox = document.getElementById("lightbox");
+        const detail = document.getElementById("product-detail");
+        const main = document.getElementById("product-main-image");
+        const product = shopProducts[currentCollection]?.find(item => item.id === lightboxProductId);
+        if (!lightboxProductId || !lightbox?.classList.contains("active") ||
+            detail?.dataset.productId !== lightboxProductId || !main || !product) return;
+        const images = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
+        const index = Number(main.dataset.imageIndex || 0);
+        const multiple = images.length > 1;
+        if (main.getAttribute("src")) document.getElementById("lightbox-image").src = main.src;
+        document.getElementById("lightbox-prev").hidden = !multiple;
+        document.getElementById("lightbox-next").hidden = !multiple;
+        const count = document.getElementById("lightbox-count");
+        count.hidden = !multiple;
+        count.textContent = multiple ? `Foto ${index + 1} von ${images.length}` : "";
     }
 
+    function openProductLightbox() {
+        const main = document.getElementById("product-main-image");
+        const id = document.getElementById("product-detail")?.dataset.productId;
+        if (!main?.getAttribute("src") || !id) return;
+        openLightbox(main.src, id);
+    }
+
+    function openLightbox(imageSrc, productId = null) {
+        const lightbox = document.getElementById("lightbox");
+        lightboxProductId = productId;
+        lightboxLastFocus = document.activeElement;
+        document.getElementById("lightbox-image").src = imageSrc;
+        document.getElementById("lightbox-prev").hidden = true;
+        document.getElementById("lightbox-next").hidden = true;
+        document.getElementById("lightbox-count").hidden = true;
+        lightbox.classList.add("active");
+        document.body.style.overflow = "hidden";
+        syncProductLightbox();
+        lightbox.querySelector(".lightbox-close").focus({preventScroll:true});
+    }
+
+    function changeLightboxImage(direction) {
+        if (!lightboxProductId || !document.getElementById("lightbox").classList.contains("active") ||
+            document.getElementById("product-detail")?.dataset.productId !== lightboxProductId) return;
+        changeProductImage(direction);
+    }
 
     function closeLightbox() {
-
-        const lightbox =
-            document.getElementById("lightbox");
-
-        const image =
-            document.getElementById("lightbox-image");
-
+        const lightbox = document.getElementById("lightbox");
+        if (!lightbox.classList.contains("active")) return;
         lightbox.classList.remove("active");
-
-        image.src = "";
-
+        document.getElementById("lightbox-image").removeAttribute("src");
+        lightboxProductId = null;
+        lightboxTouchStart = null;
         document.body.style.overflow = document.getElementById("collection-modal")?.classList.contains("active") ? "hidden" : "";
+        lightboxLastFocus?.focus?.({preventScroll:true});
+        lightboxLastFocus = null;
     }
 
-
-    document.addEventListener(
-        "keydown",
-        function(event) {
-
-            if (event.key === "Escape") {
-
-                closeLightbox();
-
-            }
-
+    document.addEventListener("keydown", event => {
+        if (!document.getElementById("lightbox")?.classList.contains("active")) return;
+        if (event.key === "Escape") { event.preventDefault(); closeLightbox(); }
+        else if (lightboxProductId && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+            event.preventDefault();
+            changeLightboxImage(event.key === "ArrowLeft" ? -1 : 1);
         }
-    );
+    });
+    const fullPhoto = document.getElementById("lightbox-image");
+    fullPhoto.addEventListener("touchstart", event => {
+        lightboxTouchStart = event.touches.length === 1 ? {x:event.touches[0].clientX,y:event.touches[0].clientY} : null;
+    }, {passive:true});
+    fullPhoto.addEventListener("touchcancel", () => { lightboxTouchStart = null; });
+    fullPhoto.addEventListener("touchend", event => {
+        const start = lightboxTouchStart;
+        lightboxTouchStart = null;
+        if (!start || !lightboxProductId || !event.changedTouches.length) return;
+        const end = event.changedTouches[0], dx = end.clientX-start.x, dy = end.clientY-start.y;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)*1.5) changeLightboxImage(dx < 0 ? 1 : -1);
+    }, {passive:true});
 
 
     /* ========================================
