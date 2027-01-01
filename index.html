@@ -4928,6 +4928,58 @@ section,
 @media(max-width:720px){#schatzwelten .dp-world-grid{gap:10px}#schatzwelten{padding:36px 12px}#schatzwelten .dp-world-copy{padding:14px 8px}#schatzwelten .dp-world-copy h3{font-size:1.26rem}#schatzwelten .dp-world-copy p{font-size:.77rem}#schatzwelten .dp-world-card{min-height:108px}}
 footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:17px auto 12px;max-width:760px;font:normal .85rem/1.5 "Lora",Georgia,serif}footer .dp-category-links a,footer .dp-category-links a:visited{color:#eee7dc!important;text-decoration:underline;text-underline-offset:4px;padding:4px 0;font:inherit;letter-spacing:normal}footer .dp-category-links a:hover,footer .dp-category-links a:focus-visible,footer .dp-category-links a:active{color:#fffaf0!important}footer .dp-category-links a:focus-visible{outline:2px solid #eee7dc;outline-offset:3px}.dragemor-brand-stage .hero-motto{font-weight:bold;font-family:"Cormorant Garamond",Georgia,serif}.dragemor-brand-stage h1{text-transform:uppercase}
 </style>
+<style id="dragemor-calm-home-top">
+/* Weißer, produktnaher Einstieg. Alle bestehenden Bereiche/Shop-Funktionen bleiben erhalten. */
+#start.dragemor-home-hero{background:#fff!important;padding:clamp(22px,3vw,40px) 20px 32px!important;min-height:0!important;}
+#start.dragemor-home-hero::before{display:none!important;}
+#start .hero-content{width:100%;max-width:1120px!important;margin:0 auto;}
+#start .dragemor-brand-stage{display:grid;grid-template-columns:92px minmax(0,1fr) max-content;gap:24px;align-items:center;text-align:left;min-height:0!important;max-width:none!important;margin:0 0 32px!important;padding:0 0 28px;border-bottom:1px solid #e1e6df;}
+#start .dragemor-brand-stage > *{opacity:1!important;transform:none!important;animation:none!important;}
+#start .dragemor-brand-stage .hero-logo{width:92px!important;height:92px!important;margin:0!important;}
+#start .home-intro-copy{min-width:0;}
+#start .home-intro-copy h1{font:500 clamp(1.95rem,3.8vw,3rem)/1.08 "Cormorant Garamond",Georgia,serif!important;letter-spacing:normal!important;text-transform:none!important;color:#354333!important;margin:0 0 8px!important;overflow-wrap:break-word;}
+#start .home-intro-copy .hero-motto{font:400 .98rem/1.5 "Lora",Georgia,serif!important;letter-spacing:normal!important;color:#596452!important;margin:0!important;max-width:none!important;}
+#start .home-shop-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:13px 22px;background:#344e40;color:#fff!important;border-radius:28px;white-space:nowrap;font:700 1rem/1.3 Arial,Helvetica,sans-serif!important;text-decoration:none!important;}
+#start .home-shop-primary:hover{background:#263a30;}
+#start .home-shop-primary:focus-visible,#start .home-product-card:focus-visible,#start .home-featured-link:focus-visible,#start .home-secondary-link:focus-visible{outline:2px solid #344e40;outline-offset:3px;}
+#start .home-featured{max-width:none!important;margin:0 auto!important;text-align:left;}
+#start .home-featured-head{display:block;max-width:none!important;margin:0 0 16px!important;padding:0;}
+#start .home-featured-head h2{color:#354333!important;font:500 clamp(1.65rem,3vw,2.1rem)/1.18 "Cormorant Garamond",Georgia,serif!important;letter-spacing:normal!important;margin:0!important;text-transform:none!important;}
+#start .home-product-grid{width:100%!important;max-width:none!important;gap:18px!important;margin:0!important;}
+#start .home-product-card{display:flex!important;flex-direction:column;border:1px solid #e0e5df!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important;text-decoration:none!important;min-width:0;min-height:0!important;}
+#start .home-product-card:hover{box-shadow:0 4px 18px #344e4015!important;transform:translateY(-2px);}
+#start .home-product-image{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/5!important;background:#f8f8f6!important;overflow:hidden;}
+#start .home-product-image img{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;transform:none!important;}
+#start .home-product-copy{display:flex!important;flex:1;flex-direction:column;justify-content:flex-start!important;gap:4px;padding:12px 14px!important;min-height:0!important;min-width:0;}
+#start .home-product-copy strong{font:600 1.14rem/1.25 "Cormorant Garamond",Georgia,serif!important;color:#354333!important;overflow-wrap:anywhere;}
+#start .home-product-copy .home-live-price{font:700 .95rem/1.25 Arial,Helvetica,sans-serif!important;margin:0!important;color:#344e40!important;}
+#start .home-product-copy .home-live-label{font:400 .77rem/1.25 Arial,Helvetica,sans-serif!important;margin:0!important;color:#52675a!important;}
+#start .home-catalog-all{margin:18px auto 0!important;text-align:center;}
+#start .home-featured-link{color:#344e40!important;font:600 .94rem/1.5 Arial,Helvetica,sans-serif!important;text-decoration:underline;text-underline-offset:4px;}
+#start .home-secondary-links{max-width:none!important;margin:20px auto 0!important;gap:10px;}
+#start .home-secondary-link{background:#fff!important;border:1px solid #dfe4dd!important;color:#344e40!important;border-radius:10px!important;padding:11px 14px!important;font:600 .9rem/1.35 Arial,Helvetica,sans-serif!important;}
+.dp-header .dp-cart{width:96px!important;min-width:96px!important;height:54px!important;flex:0 0 96px!important;display:grid!important;grid-template-columns:29px auto;grid-template-rows:auto auto;gap:0 4px;justify-content:center;justify-items:center;align-content:center;background:#fff!important;color:#344e40!important;border-radius:10px!important;}
+.dp-header .dp-cart .dp-cart-icon{width:29px;height:29px;}
+.dp-header .dp-cart-number{position:static!important;inset:auto!important;width:auto!important;height:auto!important;line-height:1!important;font:700 1rem Arial,Helvetica,sans-serif!important;background:transparent!important;color:#344e40!important;}
+.dp-header .dp-header-cart-label{grid-column:1/-1;font:700 .8rem/1.2 Arial,Helvetica,sans-serif!important;}
+@media(min-width:1101px){.dp-header .dp-header-inner{grid-template-columns:290px minmax(0,1fr) 150px;}.dp-header .dp-header-actions{gap:12px}}
+@media(max-width:1100px){.dp-header .dp-header-inner{grid-template-columns:44px minmax(0,1fr) 94px;gap:8px;}.dp-header .dp-header-actions{gap:8px;}.dp-header .dp-cart{display:inline-flex!important;position:relative!important;width:48px!important;min-width:48px!important;height:48px!important;flex:0 0 48px!important;}.dp-header .dp-cart-number{position:absolute!important;right:3px!important;top:3px!important;font:700 .7rem Arial,sans-serif!important;background:#e1e8df!important;padding:2px 4px;border-radius:20px;}.dp-header .dp-header-cart-label{display:none;}}
+@media(max-width:700px){
+  #start.dragemor-home-hero{padding:18px 14px 24px!important;}
+  #start .dragemor-brand-stage{grid-template-columns:60px minmax(0,1fr);gap:10px 12px;margin:0 0 20px!important;padding-bottom:18px;}
+  #start .dragemor-brand-stage .hero-logo{width:60px!important;height:60px!important;}
+  #start .home-intro-copy h1{font-size:clamp(1.45rem,6.1vw,1.9rem)!important;margin:0 0 3px!important;}
+  #start .home-intro-copy .hero-motto{font-size:.8rem!important;line-height:1.4!important;}
+  #start .home-shop-primary{grid-column:1/-1;min-height:50px;width:100%;}
+  #start .home-featured-head{margin-bottom:10px!important;}
+  #start .home-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;}
+  #start .home-product-copy{padding:9px 10px 11px!important;gap:4px;}
+  #start .home-product-copy strong{font-size:1.05rem!important;}
+  #start .home-product-copy .home-live-price{font-size:.9rem!important;}
+  #start .home-secondary-links{grid-template-columns:1fr 1fr!important;}
+  #start .home-secondary-link{padding:10px 6px!important;font-size:.82rem!important;}
+}
+</style>
 </head>
 
 
@@ -5009,6 +5061,7 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
       <button type="button" class="dp-cart" onclick="openCart()" aria-label="Warenkorb öffnen">
         <svg class="dp-cart-icon" aria-hidden="true" focusable="false" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l1.2 14H3.8L5 7Z"/><path d="M8.5 9V5.5a3.5 3.5 0 0 1 7 0V9"/></svg>
         <span class="dp-cart-number">0</span>
+        <span class="dp-header-cart-label" aria-hidden="true">Warenkorb</span>
       </button>
       <span
   id="dp-account-name"
@@ -5055,38 +5108,18 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
     <div class="hero-content">
 
         <div class="hero-intro dragemor-brand-stage">
-            <div class="brand-vine brand-vine-left" aria-hidden="true"></div>
-
-            <img
-                src="bilder/logo.png"
-                alt="Dragemor Pottery – Drachenfeuer und Lederwind"
-                class="hero-logo"
-            >
-
-            <div class="brand-vine brand-vine-right" aria-hidden="true"></div>
-
-            <div class="hero-motto">Aus Erde geformt. Von meiner Intuition geleitet.</div>
-            <h1>Handgeformte Keramik aus Tielen</h1>
-            <p>
-                In meiner Werkstatt in Tielen, Schleswig-Holstein, entstehen handgeformte Tassen, Becher, Schalen und weitere Keramikunikate aus Erde, Feuer und Intuition. Jedes Stück forme ich frei von Hand – für kleine besondere Momente im Alltag.
-            </p>
+            <img src="bilder/logo.png" alt="Dragemor Pottery – Drachenfeuer und Lederwind" class="hero-logo" width="92" height="92">
+            <div class="home-intro-copy">
+                <h1>Handgeformte Keramik aus Tielen</h1>
+                <p class="hero-motto">Aus Erde geformt. Von meiner Intuition geleitet.</p>
+            </div>
+            <a href="#keramik" class="home-shop-primary" onclick="openCollection('keramik'); return false;">Keramik entdecken <span aria-hidden="true">→</span></a>
         </div>
 
         <div class="home-featured">
             <div class="home-featured-head">
-                <div>
-                    <span class="home-featured-kicker">Handgemachte Einzelstücke</span>
-                    <h3>Frisch aus meinem Atelier</h3>
-                </div>
-
-                <a href="#keramik"
-                   class="home-featured-link"
-                   onclick="openCollection('keramik'); return false;">
-                    Alle Stücke ansehen →
-                </a>
+                <h2>Frisch aus meinem Atelier</h2>
             </div>
-
-            <p class="home-featured-intro">Besondere Stücke, die auf ihr neues Zuhause warten.</p>
 
             <div class="home-product-grid" id="home-available-products" aria-busy="true">
                 <p class="home-catalog-status" role="status">Die verfügbaren Unikate werden geladen …</p>
@@ -6161,7 +6194,7 @@ function renderHomeAvailableProducts(records) {
         price.textContent = product.price;
         const label = document.createElement("span");
         label.className = "home-live-label";
-        label.textContent = "Verfügbar · Stück entdecken";
+        label.textContent = "Verfügbar";
         copy.append(name, price, label);
         card.append(imageBox, copy);
         grid.append(card);
