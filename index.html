@@ -4967,14 +4967,16 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
 .dp-header .dp-mobile-nav a{border-bottom:1px solid #e4e9e3!important;}
 .dp-header .dp-mobile-menu{border:1px solid #dce2dc!important;border-radius:4px!important;}
 .dp-header .dp-mobile-menu span{background:#344e40!important;}
-.dp-header .dp-wordmark{display:flex;flex-direction:column;align-items:center;justify-content:center;justify-self:start;gap:3px;line-height:1!important;font-size:clamp(1.55rem,2.4vw,2.25rem)!important;letter-spacing:.12em!important;white-space:nowrap;min-width:0;}
+.dp-header .dp-wordmark{display:flex;flex-direction:row;align-items:center;justify-content:center;justify-self:start;gap:10px;line-height:1!important;font-size:clamp(1.55rem,2.4vw,2.25rem)!important;letter-spacing:.12em!important;white-space:nowrap;min-width:0;max-width:100%;}
+.dp-header .dp-wordmark-logo{display:block;width:56px;height:56px;flex:0 0 56px;object-fit:contain;border-radius:50%;border:0;box-shadow:none;}
+.dp-header .dp-wordmark-text{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;}
 .dp-header .dp-wordmark .dp-wordmark-pottery{font:600 .82rem/1.05 Arial,Helvetica,sans-serif;letter-spacing:.36em;padding-left:.36em;}
 .dp-header .dp-cart{width:96px!important;min-width:96px!important;height:54px!important;flex:0 0 96px!important;display:grid!important;grid-template-columns:29px auto;grid-template-rows:auto auto;gap:0 4px;justify-content:center;justify-items:center;align-content:center;background:#344e40!important;color:#fff!important;border-radius:4px!important;}
 .dp-header .dp-cart .dp-cart-icon{width:29px;height:29px;}
 .dp-header .dp-cart-number{position:static!important;inset:auto!important;width:auto!important;height:auto!important;line-height:1!important;font:700 1rem Arial,Helvetica,sans-serif!important;background:transparent!important;color:#fff!important;}
 .dp-header .dp-header-cart-label{grid-column:1/-1;font:700 .8rem/1.2 Arial,Helvetica,sans-serif!important;}
 @media(min-width:1101px){.dp-header .dp-header-inner{grid-template-columns:290px minmax(0,1fr) 150px;}.dp-header .dp-header-actions{gap:12px}}
-@media(max-width:1100px){.dp-header .dp-wordmark{justify-self:center;font-size:clamp(1.05rem,4.5vw,1.7rem)!important;letter-spacing:.07em!important;}.dp-header .dp-wordmark .dp-wordmark-pottery{font-size:.64rem;letter-spacing:.24em;padding-left:.24em;}.dp-header .dp-header-inner{grid-template-columns:40px minmax(0,1fr) 110px;gap:7px;}.dp-header .dp-header-actions{gap:6px;}.dp-header .dp-cart{display:grid!important;grid-template-columns:26px auto;grid-template-rows:auto auto;position:relative!important;width:62px!important;min-width:62px!important;height:50px!important;flex:0 0 62px!important;gap:0 2px;}.dp-header .dp-cart .dp-cart-icon{width:26px;height:26px;}.dp-header .dp-cart-number{position:static!important;font:700 .72rem Arial,sans-serif!important;}.dp-header .dp-header-cart-label{display:block!important;font-size:.61rem!important;}}
+@media(max-width:1100px){.dp-header .dp-wordmark{justify-self:center;gap:6px;font-size:clamp(.92rem,3.8vw,1.55rem)!important;letter-spacing:.07em!important;}.dp-header .dp-wordmark-logo{width:clamp(28px,9vw,48px);height:clamp(28px,9vw,48px);flex-basis:clamp(28px,9vw,48px);}.dp-header .dp-wordmark .dp-wordmark-pottery{font-size:.61rem;letter-spacing:.24em;padding-left:.24em;}.dp-header .dp-header-inner{grid-template-columns:40px minmax(0,1fr) 110px;gap:7px;}.dp-header .dp-header-actions{gap:6px;}.dp-header .dp-cart{display:grid!important;grid-template-columns:26px auto;grid-template-rows:auto auto;position:relative!important;width:62px!important;min-width:62px!important;height:50px!important;flex:0 0 62px!important;gap:0 2px;}.dp-header .dp-cart .dp-cart-icon{width:26px;height:26px;}.dp-header .dp-cart-number{position:static!important;font:700 .72rem Arial,sans-serif!important;}.dp-header .dp-header-cart-label{display:block!important;font-size:.61rem!important;}}
 @media(max-width:700px){
   #start.dragemor-home-hero{padding:18px 14px 24px!important;}
   #start .dragemor-brand-stage{gap:12px;margin:0 auto 20px!important;padding-bottom:18px;text-align:center;}
@@ -5029,7 +5031,7 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
 
 <header class="dp-header">
  <div class="dp-header-inner" style="position:relative;"> 
-    <a href="#start" class="dp-wordmark" aria-label="Dragemor Pottery – zur Startseite"><span>DRAGEMOR</span><span class="dp-wordmark-pottery">POTTERY</span></a>
+    <a href="#start" class="dp-wordmark" aria-label="Dragemor Pottery – zur Startseite"><img class="dp-wordmark-logo" src="/apple-touch-icon.png" alt="" width="180" height="180" decoding="async"><span class="dp-wordmark-text"><span>DRAGEMOR</span><span class="dp-wordmark-pottery">POTTERY</span></span></a>
 
     <nav class="dp-desktop-nav" aria-label="Hauptnavigation">
       <a href="#start">Startseite</a>
