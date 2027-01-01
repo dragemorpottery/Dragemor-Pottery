@@ -4907,7 +4907,8 @@ section,
 </style>
 <style id="dragemor-schatzwelten-style">
 #schatzwelten{position:relative;isolation:isolate;overflow:hidden;padding:clamp(38px,6vw,78px) 20px;background:#f5f1e7;color:#354333}
-#schatzwelten::before{content:"";position:absolute;inset:0;z-index:-1;background:url('/bilder/logo.png') center/ min(92vw,640px) auto no-repeat;opacity:.10;pointer-events:none}
+/* Das feste botanische Seitenmotiv enthält bereits das Logo. Keine zweite Logo-Ebene. */
+#schatzwelten::before{content:none!important;background:none!important;display:none!important;}
 #schatzwelten .dp-world-inner{max-width:900px;margin:auto}
 #schatzwelten .dp-world-head{text-align:center;max-width:660px;margin:0 auto 30px}
 #schatzwelten .dp-world-kicker{display:block;font:500 .72rem/1.5 "Lora",Georgia,serif;letter-spacing:.18em;text-transform:uppercase;color:#62735c}
