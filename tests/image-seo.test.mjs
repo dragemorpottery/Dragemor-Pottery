@@ -22,7 +22,7 @@ test('sitemap contains all photo URLs and escapes query delimiters', () => {
   assert.ok(xml.includes('image=1&amp;id=produkt-test&amp;photo=3'));
   assert.ok(!xml.includes('image=1&id='));
 });
-test('product structured data contains gallery photo URLs without loading extra images', () => {
+test('product structured data and directly visible lazy gallery use the stable photo URLs', () => {
   const html = renderProduct(product);
   const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(match);
@@ -30,4 +30,26 @@ test('product structured data contains gallery photo URLs without loading extra 
   assert.deepEqual(json.image, productPhotoUrls(base, product.product_id, 3));
   assert.equal((html.match(/<img class="product-photo"/g)||[]).length,1);
   assert.ok(html.includes('id="dp-full-photo"'));
+});
+
+test('multiple photos render accessible controls, lazy thumbnails and a photo counter', () => {
+  const html = renderProduct(product);
+  assert.match(html, /id="dp-photo-prev"[^>]+hidden/);
+  assert.match(html, /id="dp-photo-next"[^>]+hidden/);
+  assert.match(html, /id="dp-photo-count" aria-live="polite">Foto 1 von 3/);
+  assert.equal((html.match(/data-dp-photo-thumb/g)||[]).length, 3);
+  assert.equal((html.match(/ aria-current="true"/g)||[]).length, 1);
+  for (const url of productPhotoUrls(base, product.product_id, 3)) {
+    const relative = url.slice(base.length).replaceAll('&', '&amp;');
+    assert.ok(html.includes('href="' + relative + '"'));
+    assert.ok(html.includes('src="' + relative + '" alt="" width="64" height="64" loading="lazy"'));
+  }
+});
+test('single photo, legacy photo and missing photo do not show unnecessary gallery controls', () => {
+  for (const item of [{...product,image_count:1},{...product,product_id:'keramik-4',image_count:0},{...product,image_count:0}]) {
+    const html = renderProduct(item);
+    assert.doesNotMatch(html, /id="dp-photo-prev"|id="dp-photo-next"|data-dp-photo-thumb/);
+    if (item.image_count===0 && item.product_id!=='keramik-4') assert.ok(!html.includes('id="dp-full-photo-link"'));
+    else assert.ok(html.includes('id="dp-full-photo-link"'));
+  }
 });
