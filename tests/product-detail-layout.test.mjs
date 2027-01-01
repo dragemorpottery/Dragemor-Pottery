@@ -19,7 +19,8 @@ test('compact purchase introduction keeps all three existing purchase actions an
   const actions = page.match(/<div id="dp-seo-purchase"[\s\S]*?<\/div>/)?.[0];
   assert.ok(actions);
   assert.deepEqual([...actions.matchAll(/data-dp-buy="([^"]+)"/g)].map(m=>m[1]), ['cart','paypal','stripe']);
-  assert.match(actions, /data-dp-buy="cart">In den Warenkorb/);
+  assert.match(actions, /class="button cart-action" data-dp-buy="cart"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>In den Warenkorb/);
+  assert.ok(page.indexOf('id="dp-seo-purchase"') < page.indexOf('class="shipping-info compact-shipping"'));
   assert.match(actions, /data-dp-buy="paypal" hidden>Mit PayPal kaufen/);
   assert.match(actions, /data-dp-buy="stripe">Direkt zur Kasse/);
   assert.match(page, /data-dp-favourite="produkt-layout-test"/);
@@ -52,4 +53,15 @@ test('reserved and sold products retain disabled purchase state and full gallery
     assert.match(page, /id="dp-seo-shop-link"/);
     assert.ok(page.includes('Foto 1 von 3'));
   }
+});
+
+test('white product background and emphasized accessible cart controls', () => {
+  const page = renderProduct(item);
+  assert.match(page, /body\{margin:0;background:#fff;/);
+  assert.match(page, /\.purchase-panel\{background:#fff;/);
+  assert.match(page, /header \.header-cart-link\{[^}]*min-height:54px/);
+  assert.match(page, /\.purchase-panel \.cart-action\{[^}]*min-height:60px[^}]*font:700 1\.17rem/);
+  assert.match(page, /\.purchase-panel \.paypal-action\{min-height:50px/);
+  assert.match(page, /<a class="header-cart-link" href="\/\?cart=open" aria-label="Warenkorb öffnen \(0 Artikel\)">[\s\S]*?<span class="cart-label">Warenkorb<\/span><\/a>/);
+  assert.match(page, /data-dp-buy="paypal" hidden>Mit PayPal kaufen/);
 });
