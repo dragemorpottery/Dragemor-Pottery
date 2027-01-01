@@ -1917,7 +1917,7 @@
 .product-thumbs button.active{border-color:#8a6937;box-shadow:0 0 0 1px #8a6937}
 .product-thumbs button img{width:100%;height:100%;object-fit:cover;display:block}
 .product-gallery-count{margin:0;padding:8px 12px;background:#f2f0e9;color:#5b6555;text-align:center;font:400 .82rem/1.45 "Lora",Georgia,serif}
-.product-card-info h3{overflow-wrap:anywhere;hyphens:auto}
+.product-card-info h3{word-break:normal;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none}
 @media(max-width:540px){.product-card-info{padding:11px 10px 12px}.product-card-info h3{font-size:.98rem;line-height:1.35}}
 @media(max-width:700px){
  .product-image-arrow{width:42px;height:42px;font-size:30px}
@@ -4851,8 +4851,10 @@ section,
     line-height:1.4;
     font-weight:600;
     color:#354333;
-    overflow-wrap:anywhere;
-    hyphens:auto;
+    word-break:normal;
+    overflow-wrap:break-word;
+    -webkit-hyphens:none;
+    hyphens:none;
   }
   #collection-modal #collection-grid .product-card-info .shop-card-price {
     display:block;
@@ -4916,6 +4918,7 @@ section,
 #schatzwelten .dp-world-head p{font:normal .96rem/1.75 "Lora",Georgia,serif;color:#52604f;margin:10px auto}
 #schatzwelten .dp-world-head .dp-world-element-motto{font:400 clamp(1.65rem,4.2vw,2.15rem)/1.35 "Parisienne","Cormorant Garamond",Georgia,cursive;color:#26382d;margin:20px auto 8px;max-width:600px;text-wrap:balance;letter-spacing:normal;}
 #schatzwelten .dp-world-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#schatzwelten .dp-world-card:last-child:nth-child(odd){grid-column:1 / -1}
 #schatzwelten .dp-world-card{display:flex;align-items:center;justify-content:center;min-width:0;min-height:112px;background:rgba(250,248,242,.70);border:1px solid #cbd2c2;border-radius:14px;color:#354333;text-decoration:none;text-align:center;transition:box-shadow .2s,transform .2s,background .2s}
 #schatzwelten .dp-world-card:hover{transform:translateY(-2px);background:#faf8f2;box-shadow:0 6px 20px #35433318}
 #schatzwelten .dp-world-card:focus-visible{outline:2px solid #354333;outline-offset:3px}
@@ -4954,7 +4957,7 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
 #start .home-product-image{box-sizing:border-box;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:1/1!important;background:#fff!important;overflow:hidden!important;padding:3px!important;border:1px solid #dce2dc!important;border-radius:2px!important;box-shadow:none!important;}
 #start .home-product-image img{display:block;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;transform:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;}
 #start .home-product-copy{display:flex!important;flex:1;flex-direction:column;align-items:center;justify-content:flex-start!important;text-align:center;gap:3px;padding:8px 0 0!important;min-height:0!important;min-width:0;background:transparent!important;}
-#start .home-product-copy strong{font:600 1.06rem/1.25 "Cormorant Garamond",Georgia,serif!important;color:#344e40!important;overflow-wrap:anywhere;}
+#start .home-product-copy strong{font:600 1.06rem/1.25 "Cormorant Garamond",Georgia,serif!important;color:#344e40!important;word-break:normal;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none;}
 #start .home-product-copy .home-live-price{font:500 .9rem/1.3 Arial,Helvetica,sans-serif!important;margin:0!important;color:#344e40!important;}
 #start .home-catalog-all{margin:18px auto 0!important;text-align:center;}
 #start .home-featured-link{color:#344e40!important;font:600 .94rem/1.5 Arial,Helvetica,sans-serif!important;text-decoration:underline;text-underline-offset:4px;}
@@ -5014,7 +5017,6 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
     </div>
     <div class="shop-category-choice-grid">
       <button type="button" class="shop-category-choice" onclick="navigateShop('category','Momente des Innehaltens')"><h3>Tassen &amp; Becher</h3><p>Für ruhige Momente</p></button>
-      <button type="button" class="shop-category-choice" onclick="navigateShop('category','Kleine Schätze')"><h3>Räucherzubehör &amp; Kerzenhalter</h3><p>Für deine persönlichen Rituale</p></button>
       <button type="button" class="shop-category-choice" onclick="navigateShop('category','Gemeinsame Zeit')"><h3>Schalen &amp; Teller</h3><p>Für gemeinsame Zeit</p></button>
       <button type="button" class="shop-category-choice" onclick="navigateShop('category','Raum für Natur')"><h3>Vasen &amp; Wohnkeramik</h3><p>Für deine Verbindung zur Natur</p></button>
       <button type="button" class="shop-category-choice" onclick="navigateShop('category','Geschenksets')"><h3>Geschenke &amp; Unikate</h3><p>Für besondere Menschen</p></button>
@@ -5161,7 +5163,6 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
 </div>
 <div class="dp-world-grid">
   <a class="dp-world-card" href="#shop-Momente%20des%20Innehaltens" onclick="openShopCategory('Momente des Innehaltens'); return false;"><div class="dp-world-copy"><h3>Tassen &amp; Becher</h3><p>Für ruhige Momente</p></div></a>
-  <a class="dp-world-card" href="#shop-Kleine%20Sch%C3%A4tze" onclick="openShopCategory('Kleine Schätze'); return false;"><div class="dp-world-copy"><h3>Räucherzubehör &amp; Kerzenhalter</h3><p>Für deine persönlichen Rituale</p></div></a>
   <a class="dp-world-card" href="#shop-Gemeinsame%20Zeit" onclick="openShopCategory('Gemeinsame Zeit'); return false;"><div class="dp-world-copy"><h3>Schalen &amp; Teller</h3><p>Für gemeinsame Zeit</p></div></a>
   <a class="dp-world-card" href="#shop-Raum%20f%C3%BCr%20Natur" onclick="openShopCategory('Raum für Natur'); return false;"><div class="dp-world-copy"><h3>Vasen &amp; Wohnkeramik</h3><p>Für deine Verbindung zur Natur</p></div></a>
   <a class="dp-world-card" href="#shop-Geschenksets" onclick="openShopCategory('Geschenksets'); return false;"><div class="dp-world-copy"><h3>Geschenke &amp; Unikate</h3><p>Für besondere Menschen</p></div></a>
@@ -6150,7 +6151,7 @@ function renderDragemorWorldPhotos() {
         const source = key === "Weihnachtswerkstatt" ? shopProducts.weihnachten : shopProducts.keramik;
         const eligible = (source || []).filter(p => !isInternalCheckoutTest(p) && p.available === true && !p.reserved && p.images?.length &&
             (key === "Weihnachtswerkstatt" || (key === "Geschenksets" ? isDragemorGiftSet(p) :
-                p.category ? p.category === key : getCeramicCategories(p).includes(key))));
+                productCeramicCategories(p).includes(canonicalCeramicCategory(key)))));
         const chosen = eligible.find(p => p.id === card.dataset.preferred) || eligible[0];
         const img = card.querySelector("img");
         img.hidden = !chosen;
@@ -6461,7 +6462,7 @@ const dragemorProductKindRules = [
  ['Keramikkännchen', /\bkännchen\b/i],
  ['Keramikkanne', /\b(?:keramik)?kanne(?:n|s)?\b/i],
  ['Keramikschüssel', /\b(?:keramik)?schüssel(?:n|s)?\b/i],
- ['Kerzenhalter', /\bkerzenhalter\b/i],
+ ['Kerzenhalter', /\b(?:[a-zäöüß]+)?kerzenhalter\b/i],
  ['Windlicht', /\bwindlicht(?:er)?\b/i],
  ['Adventskranz', /\badventskranz\b|\badventskränze\b/i]
 ];
@@ -6520,13 +6521,16 @@ function dragemorDisplayName(product) {
         info.appendChild(link);
     }
 
-    // Keep stored category keys and existing links stable while showing clear names.
+    // Keep stored category keys and old links valid; the public shop groups small treasures with home ceramics.
+    function canonicalCeramicCategory(category) {
+        return category === "Kleine Schätze" ? "Raum für Natur" : category;
+    }
     function ceramicCategoryLabel(category) {
+        category = canonicalCeramicCategory(category);
         return {
             "Momente des Innehaltens": "Tassen & Becher",
             "Gemeinsame Zeit": "Schalen & Teller",
             "Raum für Natur": "Vasen & Wohnkeramik",
-            "Kleine Schätze": "Räucherzubehör & Kerzenhalter",
             "Geschenksets": "Geschenke & Unikate"
         }[category] || category;
     }
@@ -6589,7 +6593,6 @@ function dragemorDisplayName(product) {
         if (type === "keramik") {
             const categories = [
                 ["Momente des Innehaltens", "Für ruhige Momente"],
-                ["Kleine Schätze", "Für deine persönlichen Rituale"],
                 ["Gemeinsame Zeit", "Für gemeinsame Zeit"],
                 ["Raum für Natur", "Für deine Verbindung zur Natur"],
                 ["Geschenksets", "Für besondere Menschen"],
@@ -6938,7 +6941,7 @@ function changeProductImage(direction) {
         document.body.style.overflow = "hidden";
 
         if (Number.isInteger(state.index)) {
-            currentShopCategory = state.category || null;
+            currentShopCategory = canonicalCeramicCategory(state.category) || null;
             openProduct(state.type, state.index, false);
         } else if (state.category && state.type === "keramik") {
             currentCollection = "keramik";
@@ -7020,9 +7023,9 @@ if (initialHash.startsWith("#shop-")) document.getElementById("shop-category-hom
     return;
   }
 
-  const kategorie = hash.replace("#shop-", "");
+  const kategorie = canonicalCeramicCategory(hash.replace("#shop-", ""));
 
-  if (keramikKategorien.includes(kategorie) || kategorie === "Geschenksets") {
+  if (hash.startsWith("#shop-") && ["Momente des Innehaltens", "Gemeinsame Zeit", "Raum für Natur", "Geschenksets"].includes(kategorie)) {
     document.getElementById("shop-category-home")?.classList.remove("active"); 
     openCollection("keramik", false);
     currentShopCategory = kategorie;
@@ -7331,7 +7334,14 @@ function getCeramicCategories(product){
     return ceramicCategoriesByFirstImage[key] || [];
 }
 
+function productCeramicCategories(product) {
+    const stored = product.category ? [product.category] : getCeramicCategories(product);
+    return stored.map(canonicalCeramicCategory);
+}
+
 function renderCeramicCategory(category){
+    category = canonicalCeramicCategory(category);
+    currentShopCategory = category;
     const grid = document.getElementById("collection-grid");
     const title = document.getElementById("collection-title");
     const detail = document.getElementById("product-detail");
@@ -7353,9 +7363,7 @@ function renderCeramicCategory(category){
   .map((product,index)=>({
     product,
     index,
-    categories: product.category
-        ? [product.category]
-        : getCeramicCategories(product)
+    categories: productCeramicCategories(product)
 })) 
         .filter(x => !isInternalCheckoutTest(x.product) && (category === "Geschenksets" ? isDragemorGiftSet(x.product) : x.categories.includes(category)));
 
@@ -7422,6 +7430,7 @@ function renderAllCeramics(pushHistory = true){
 }
 
 function openShopCategory(category){
+    category = canonicalCeramicCategory(category);
     const home = document.getElementById("shop-category-home");
     if (home) home.classList.remove("active");
     const modal = document.getElementById("collection-modal");
@@ -8135,8 +8144,7 @@ openProduct = function(type,index,pushHistory=true){
     const categoryDescriptions = {
         "Momente des Innehaltens": "Tassen · Becher · Krüge · Kännchen",
         "Gemeinsame Zeit": "Teller · Schalen · Schüsseln · Löffel",
-        "Raum für Natur": "Vasen · Blumentöpfe · Steckvasen",
-        "Kleine Schätze": "Dekoration für Haus und Garten · Kerzenhalter · Seifenschalen · besondere Einzelstücke"
+        "Raum für Natur": "Vasen · Kerzenhalter · Blumentöpfe · Wohnaccessoires"
     };
 
     function updateShopCategoryDescription(){
