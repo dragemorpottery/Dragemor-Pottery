@@ -4933,47 +4933,56 @@ footer .dp-category-links{display:flex;flex-wrap:wrap;justify-content:center;gap
 #start.dragemor-home-hero{background:#fff!important;padding:clamp(22px,3vw,40px) 20px 32px!important;min-height:0!important;}
 #start.dragemor-home-hero::before{display:none!important;}
 #start .hero-content{width:100%;max-width:1120px!important;margin:0 auto;}
-#start .dragemor-brand-stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center;min-height:0!important;max-width:none!important;margin:0 auto 30px!important;padding:0 0 24px;border:0;}
+#start .dragemor-brand-stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center;min-height:0!important;max-width:none!important;margin:0 auto 22px!important;padding:0 0 16px;border:0;}
 #start .dragemor-brand-stage .home-intro-copy,#start .dragemor-brand-stage .home-intro-copy > *,#start .dragemor-brand-stage .home-hero-photo{opacity:1!important;transform:none!important;animation:none!important;}
-#start .home-hero-photo{display:block;width:clamp(190px,21vw,270px);height:auto;aspect-ratio:1/1;object-fit:cover;object-position:center 55%;border:0;border-radius:0;margin:0;box-shadow:none;}
+#start .home-hero-photo{display:block;box-sizing:border-box;width:clamp(190px,20vw,242px);height:auto;aspect-ratio:1/1;object-fit:cover;object-position:center 55%;border:1px solid #dce2dc;padding:4px;border-radius:2px;background:#fff;margin:0;box-shadow:none;}
 #start .home-intro-copy{min-width:0;padding:0;text-align:center;}
 #start .home-intro-copy h1{font:500 clamp(1.75rem,3.8vw,2.7rem)/1.12 "Cormorant Garamond",Georgia,serif!important;letter-spacing:normal!important;text-transform:none!important;color:#354333!important;margin:0 0 14px!important;overflow-wrap:break-word;}
-#start .home-intro-copy h1 span{display:block;font:400 clamp(.95rem,1.8vw,1.25rem)/1.5 "Lora",Georgia,serif!important;color:#596452!important;margin-top:3px;}
-#start .home-shop-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:13px 22px;background:#344e40;color:#fff!important;border-radius:28px;white-space:nowrap;font:700 1rem/1.3 Arial,Helvetica,sans-serif!important;text-decoration:none!important;}
-#start .home-shop-primary:hover{background:#263a30;}
+#start .home-intro-copy h1 span{display:block;font:400 clamp(.95rem,1.8vw,1.2rem)/1.5 "Lora",Georgia,serif!important;color:#344e40!important;margin-top:3px;}
+#start .home-shop-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 23px;border:1px solid #344e40;background:#fff;color:#344e40!important;border-radius:4px;white-space:nowrap;font:600 .94rem/1.3 Arial,Helvetica,sans-serif!important;text-decoration:none!important;transition:background .15s,color .15s;}
+#start .home-shop-primary:hover{background:#344e40;color:#fff!important;}
 #start .home-shop-primary:focus-visible,#start .home-product-card:focus-visible,#start .home-featured-link:focus-visible,#start .home-secondary-link:focus-visible{outline:2px solid #344e40;outline-offset:3px;}
 #start .home-featured{width:100%;max-width:920px!important;margin:0 auto!important;text-align:center;}
-#start .home-featured-head{display:block;max-width:none!important;margin:0 0 18px!important;padding:0;text-align:center;}
-#start .home-featured-head h2{color:#354333!important;font:500 clamp(1.55rem,2.8vw,1.95rem)/1.18 "Cormorant Garamond",Georgia,serif!important;letter-spacing:normal!important;margin:0!important;text-transform:none!important;}
+#start .home-featured-head{display:flex;justify-content:center;align-items:center;gap:16px;max-width:none!important;margin:0 0 18px!important;padding:0;text-align:center;}
+#start .home-featured-head::before,#start .home-featured-head::after{content:"";flex:1 1 0;height:1px;background:#dce2dc;}
+#start .home-featured-head h2{color:#344e40!important;font:500 clamp(1.5rem,2.8vw,1.9rem)/1.18 "Cormorant Garamond",Georgia,serif!important;letter-spacing:normal!important;margin:0!important;text-transform:none!important;}
 #start .home-product-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;width:100%!important;max-width:none!important;gap:clamp(14px,2.2vw,26px)!important;margin:0!important;}
 #start .home-product-card{display:flex!important;flex-direction:column;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;text-decoration:none!important;min-width:0;min-height:0!important;padding:0!important;overflow:visible!important;}
 #start .home-product-card:hover{box-shadow:none!important;transform:none!important;}
 #start .home-product-card:hover .home-product-copy strong{text-decoration:underline;text-underline-offset:3px;}
-#start .home-product-image{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:1/1!important;background:transparent!important;overflow:hidden!important;border:0!important;border-radius:0!important;box-shadow:none!important;}
-#start .home-product-image img{display:block;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;transform:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;}
-#start .home-product-copy{display:flex!important;flex:1;flex-direction:column;align-items:center;justify-content:flex-start!important;text-align:center;gap:4px;padding:9px 0 0!important;min-height:0!important;min-width:0;background:transparent!important;}
-#start .home-product-copy strong{font:600 1.1rem/1.25 "Cormorant Garamond",Georgia,serif!important;color:#354333!important;overflow-wrap:anywhere;}
+#start .home-product-image{box-sizing:border-box;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:1/1!important;background:#fff!important;overflow:hidden!important;padding:3px!important;border:1px solid #dce2dc!important;border-radius:2px!important;box-shadow:none!important;}
+#start .home-product-image img{display:block;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;transform:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;}
+#start .home-product-copy{display:flex!important;flex:1;flex-direction:column;align-items:center;justify-content:flex-start!important;text-align:center;gap:3px;padding:8px 0 0!important;min-height:0!important;min-width:0;background:transparent!important;}
+#start .home-product-copy strong{font:600 1.06rem/1.25 "Cormorant Garamond",Georgia,serif!important;color:#344e40!important;overflow-wrap:anywhere;}
 #start .home-product-copy .home-live-price{font:500 .9rem/1.3 Arial,Helvetica,sans-serif!important;margin:0!important;color:#344e40!important;}
 #start .home-catalog-all{margin:18px auto 0!important;text-align:center;}
 #start .home-featured-link{color:#344e40!important;font:600 .94rem/1.5 Arial,Helvetica,sans-serif!important;text-decoration:underline;text-underline-offset:4px;}
-#start .home-secondary-links{max-width:none!important;margin:20px auto 0!important;gap:10px;}
-#start .home-secondary-link{background:#fff!important;border:1px solid #dfe4dd!important;color:#344e40!important;border-radius:10px!important;padding:11px 14px!important;font:600 .9rem/1.35 Arial,Helvetica,sans-serif!important;}
- .dp-header .dp-wordmark{display:flex;flex-direction:column;align-items:center;justify-content:center;justify-self:start;gap:3px;line-height:1!important;font-size:clamp(1.55rem,2.4vw,2.25rem)!important;letter-spacing:.12em!important;white-space:nowrap;min-width:0;}
+#start .home-secondary-links{max-width:none!important;margin:20px auto 0!important;gap:10px;padding-top:15px;border-top:1px solid #dce2dc;}
+#start .home-secondary-link{background:#fff!important;border:1px solid #dfe4dd!important;color:#344e40!important;border-radius:3px!important;padding:10px 12px!important;font:500 .88rem/1.35 Arial,Helvetica,sans-serif!important;}
+/* Markenfarbe bleibt als Schrift und klarer Warenkorb-Akzent sichtbar. */
+.dp-header{background:#fff!important;color:#344e40!important;border-bottom:1px solid #dce2dc!important;box-shadow:none!important;}
+.dp-header .dp-wordmark,.dp-header .dp-desktop-nav a,.dp-header .dp-nav-trigger,.dp-header .dp-account,.dp-header #dp-account-name{color:#344e40!important;text-shadow:none!important;}
+.dp-header .dp-dropdown,.dp-header .dp-mobile-nav{background:#fff!important;border:1px solid #dce2dc!important;box-shadow:0 6px 16px #2c423015!important;}
+.dp-header .dp-dropdown a,.dp-header .dp-mobile-nav a{color:#344e40!important;}
+.dp-header .dp-mobile-nav a{border-bottom:1px solid #e4e9e3!important;}
+.dp-header .dp-mobile-menu{border:1px solid #dce2dc!important;border-radius:4px!important;}
+.dp-header .dp-mobile-menu span{background:#344e40!important;}
+.dp-header .dp-wordmark{display:flex;flex-direction:column;align-items:center;justify-content:center;justify-self:start;gap:3px;line-height:1!important;font-size:clamp(1.55rem,2.4vw,2.25rem)!important;letter-spacing:.12em!important;white-space:nowrap;min-width:0;}
 .dp-header .dp-wordmark .dp-wordmark-pottery{font:600 .82rem/1.05 Arial,Helvetica,sans-serif;letter-spacing:.36em;padding-left:.36em;}
-.dp-header .dp-cart{width:96px!important;min-width:96px!important;height:54px!important;flex:0 0 96px!important;display:grid!important;grid-template-columns:29px auto;grid-template-rows:auto auto;gap:0 4px;justify-content:center;justify-items:center;align-content:center;background:#fff!important;color:#344e40!important;border-radius:10px!important;}
+.dp-header .dp-cart{width:96px!important;min-width:96px!important;height:54px!important;flex:0 0 96px!important;display:grid!important;grid-template-columns:29px auto;grid-template-rows:auto auto;gap:0 4px;justify-content:center;justify-items:center;align-content:center;background:#344e40!important;color:#fff!important;border-radius:4px!important;}
 .dp-header .dp-cart .dp-cart-icon{width:29px;height:29px;}
-.dp-header .dp-cart-number{position:static!important;inset:auto!important;width:auto!important;height:auto!important;line-height:1!important;font:700 1rem Arial,Helvetica,sans-serif!important;background:transparent!important;color:#344e40!important;}
+.dp-header .dp-cart-number{position:static!important;inset:auto!important;width:auto!important;height:auto!important;line-height:1!important;font:700 1rem Arial,Helvetica,sans-serif!important;background:transparent!important;color:#fff!important;}
 .dp-header .dp-header-cart-label{grid-column:1/-1;font:700 .8rem/1.2 Arial,Helvetica,sans-serif!important;}
 @media(min-width:1101px){.dp-header .dp-header-inner{grid-template-columns:290px minmax(0,1fr) 150px;}.dp-header .dp-header-actions{gap:12px}}
 @media(max-width:1100px){.dp-header .dp-wordmark{justify-self:center;font-size:clamp(1.05rem,4.5vw,1.7rem)!important;letter-spacing:.07em!important;}.dp-header .dp-wordmark .dp-wordmark-pottery{font-size:.64rem;letter-spacing:.24em;padding-left:.24em;}.dp-header .dp-header-inner{grid-template-columns:40px minmax(0,1fr) 110px;gap:7px;}.dp-header .dp-header-actions{gap:6px;}.dp-header .dp-cart{display:grid!important;grid-template-columns:26px auto;grid-template-rows:auto auto;position:relative!important;width:62px!important;min-width:62px!important;height:50px!important;flex:0 0 62px!important;gap:0 2px;}.dp-header .dp-cart .dp-cart-icon{width:26px;height:26px;}.dp-header .dp-cart-number{position:static!important;font:700 .72rem Arial,sans-serif!important;}.dp-header .dp-header-cart-label{display:block!important;font-size:.61rem!important;}}
 @media(max-width:700px){
   #start.dragemor-home-hero{padding:18px 14px 24px!important;}
   #start .dragemor-brand-stage{gap:12px;margin:0 auto 20px!important;padding-bottom:18px;text-align:center;}
-  #start .home-hero-photo{width:clamp(180px,55vw,230px);}
+  #start .home-hero-photo{width:clamp(175px,52vw,215px);}
   #start .home-intro-copy h1{font-size:clamp(1.65rem,6.6vw,2.1rem)!important;margin:0 0 12px!important;}
   #start .home-intro-copy h1 span{font-size:.95rem!important;}
   #start .home-shop-primary{min-height:48px;width:auto;}
-  #start .home-featured-head{margin-bottom:12px!important;}
+  #start .home-featured-head{margin-bottom:12px!important;gap:9px;}
   #start .home-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:18px 12px!important;}
   #start .home-product-copy{padding:7px 0 0!important;gap:4px;}
   #start .home-product-copy strong{font-size:1.05rem!important;}
@@ -6156,15 +6165,20 @@ function renderHomeAvailableProducts(records) {
         .filter(record => record.status === "available" && record.reserved !== true)
         .map(record => availableById.get(String(record.product_id)))
         .filter(Boolean);
-    const products = candidates.slice(0, 3);
-    // Keep the selected bowl as a contrasting fourth piece while it is available.
-    // Once sold or reserved, select another category where possible, then fall back to the catalog.
-    const remaining = candidates.filter(p => !products.some(item => item.id === p.id));
-    const representedCategories = new Set(products.map(p => p.category));
-    const fourth = remaining.find(p => p.id === "produkt-1790709581526")
-        || remaining.find(p => !representedCategories.has(p.category))
-        || remaining[0];
-    if (fourth) products.push(fourth);
+    // Curated, coordinated natural-toned photographs; availability always takes precedence.
+    // As featured pieces sell, substitute other available individual ceramics, then any available ceramics.
+    const preferredIds = ["keramik-7", "keramik-4", "produkt-1790709581526", "produkt-1790708577634"];
+    const candidateById = new Map(candidates.map(p => [p.id, p]));
+    const products = [];
+    for (const id of preferredIds) {
+        const product = candidateById.get(id);
+        if (product && !products.some(item => item.id === id)) products.push(product);
+    }
+    const addAvailable = product => {
+        if (products.length < 4 && !products.some(item => item.id === product.id)) products.push(product);
+    };
+    candidates.filter(p => !isDragemorGiftSet(p)).forEach(addAvailable);
+    candidates.forEach(addAvailable);
     grid.replaceChildren();
     grid.setAttribute("aria-busy", "false");
     if (!products.length) {
